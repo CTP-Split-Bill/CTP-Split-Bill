@@ -128,7 +128,9 @@ instead of entering every value by hand, then reviews them before splitting.
 
 ## Out of scope
 
-- Background queue delivery, multilingual extraction, confidence UI,
+- Thousands separators in parsed prices, non-USD or locale-specific number
+  formats, and dates other than YYYY-MM-DD.
+- Cloud OCR, background queue delivery, multilingual extraction, confidence UI,
   automatic review/finalization and changes to financial reconciliation.
 - Photo upload: upload.md; image retrieval: image.md; corrections: edit.md and
   items.md; exposing totals differences: totals-check.md.

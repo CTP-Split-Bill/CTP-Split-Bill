@@ -24,6 +24,9 @@ export type EditorReceipt = {
   status: string;
   pickingOpen: boolean;
   reviewed: boolean;
+  // Saved items may omit quantity or unit price even though the form displays
+  // a default quantity and derives the unit price from the line total.
+  itemsIncomplete: boolean;
   form: ReceiptForm;
 };
 
@@ -80,7 +83,7 @@ export function toEditorReceipt(r: {
   tax: Stored;
   tip: Stored;
   total: Stored;
-  items: { name: string | null; quantity: Stored; totalPrice: Stored }[];
+  items: { name: string | null; quantity: Stored; unitPrice: Stored; totalPrice: Stored }[];
 }): EditorReceipt {
   const purchased = r.purchasedAt === null ? "" : new Date(r.purchasedAt).toISOString().slice(0, 10);
   return {
@@ -89,6 +92,7 @@ export function toEditorReceipt(r: {
     status: r.status,
     pickingOpen: r.picksOpenedAt !== null,
     reviewed: r.reviewedAt !== null,
+    itemsIncomplete: r.items.some((item) => item.quantity === null || item.unitPrice === null),
     form: {
       merchant: r.merchantName ?? "",
       date: purchased,
@@ -433,11 +437,11 @@ export type SavePlan = {
   patch: Record<string, string | null | boolean> | null;
 };
 
-export function savePlan(form: ReceiptForm, saved: ReceiptForm, confirm: boolean): SavePlan {
+export function savePlan(form: ReceiptForm, saved: ReceiptForm, confirm: boolean, itemsIncomplete: boolean): SavePlan {
   const fields: Record<string, string | null | boolean> = changedFields(form, saved);
   if (confirm) fields.reviewConfirmed = true;
-  // The editor displays quantity 1 when stored quantity is null and uses the
-  // line total as its editable price. Confirm must persist those visible values
-  // even when the organizer did not change the row, before server validation.
-  return { items: confirm || itemsChanged(form, saved), patch: Object.keys(fields).length > 0 ? fields : null };
+  return {
+    items: itemsChanged(form, saved) || (confirm && itemsIncomplete),
+    patch: Object.keys(fields).length > 0 ? fields : null,
+  };
 }
