@@ -12,8 +12,9 @@ instead of entering every value by hand, then reviews them before splitting.
 
 - packages/domain/src/receipt-parsing.ts: input validation, extraction
   normalization and owner/revision-scoped parsing transitions.
-- packages/services/src/ocr.ts: local image OCR and bounded worker lifetime.
-- apps/web/app/api/receipts/[id]/parse/route.ts: POST and storage/OCR orchestration.
+- packages/services/src/vision.ts: primary vision API adapter.
+- packages/services/src/ocr.ts: local image OCR fallback and bounded worker lifetime.
+- apps/web/app/api/receipts/[id]/parse/route.ts: POST and storage/parser orchestration.
 - packages/domain/tests/receipt-parsing.test.ts: extraction and transaction tests.
 - apps/web/tests/receipts-parse-route.test.ts: real route and PGlite coverage.
 - docs/runbooks/receipt-ocr.md: local language-data setup and a real-image drill.
@@ -31,10 +32,15 @@ instead of entering every value by hand, then reviews them before splitting.
 - An atomic owner/DRAFT/revision check starts parsing, advances revision,
   records PARSING and clears the previous parser error. This commits before
   image download and OCR; no database transaction spans those operations.
-- The endpoint downloads only that receipt's stored image and runs local
-  English OCR. The adapter uses Tesseract.js with locally provisioned
-  language data. Images are not sent to an external OCR service.
-- OCR execution has a 60-second budget; its worker is terminated on success,
+- The endpoint downloads only that receipt's stored image and sends it to the
+  configured OpenAI-compatible vision API using `CLASSROOM_AI_URL` and
+  `CLASSROOM_AI_KEY`, with model name `vision`. The API is the primary parser.
+- If the vision API fails, returns an oversized/empty result, or its result has
+  no usable receipt items, the endpoint runs local English OCR. The adapter
+  uses Tesseract.js with locally provisioned language data. Images are sent to
+  the configured vision API; they are not sent to a separate OCR service.
+- Vision API requests have a 25-second timeout and do not automatically retry.
+  OCR execution has a 60-second budget; its worker is terminated on success,
   error or timeout. Setup documents any language-data provisioning separately
   from serving requests. Requests perform no language-data downloads.
 - Extraction recognizes conservative item-name/line-price pairs and explicitly
@@ -70,7 +76,8 @@ instead of entering every value by hand, then reviews them before splitting.
 | Same revision submitted concurrently | One starts; the other gets 409 |
 | Finalized or actively parsing receipt | 409; no new OCR work |
 | Photo has no usable item lines | 400; FAILED, existing corrections preserved |
-| OCR times out or storage is unavailable | 503; FAILED, no partial data |
+| Vision API fails and OCR also fails | 503; FAILED, no partial data |
+| Vision returns no usable items; OCR succeeds | OCR extraction is saved |
 | Abandoned PARSING attempt is older than five minutes | Current-revision retry starts a new attempt |
 | Previous attempt completes after a retry | Guard rejects it; newer data survives |
 
@@ -82,12 +89,15 @@ instead of entering every value by hand, then reviews them before splitting.
   actual persisted extracted values, assignment cleanup, rollback, failure
   preservation, timeout cleanup, abandoned-attempt recovery and competing writes.
 - The OCR runbook provisions local English data and parses the checked-in synthetic
-  receipt-image fixture, then compares stored items and totals and confirms that
-  review remains required. Mock-only OCR tests do not replace this drill.
+  receipt-image fixture as fallback, then compares stored items and totals and
+  confirms that review remains required. The vision API requires configured
+  credentials for a live drill.
 - pnpm test, pnpm typecheck and pnpm build pass.
 
 ## Constraints & decisions
 
+- The OpenAI SDK sends image requests to the configured OpenAI-compatible API;
+  credentials remain server-side in environment variables.
 - tesseract.js 7.0.0 provides local OCR without a cloud account.
   pnpm ocr:setup provisions English tessdata_fast 4.1.0 with a pinned SHA-256.
   Its Apache-2.0 source is https://github.com/tesseract-ocr/tessdata_fast.
@@ -100,13 +110,13 @@ instead of entering every value by hand, then reviews them before splitting.
   current worker, which has no receipt handler or retry contract.
 - Two short transactions protect the attempt around external work. Revision
   guards prevent an old attempt from overwriting a retried attempt.
-- OCR provides a correction starting point, not trusted accounting data.
+- Vision and OCR provide correction starting points, not trusted accounting data.
 - No schema change is needed: existing parsing state, extraction, error,
   revision and updatedAt fields represent attempt state and recovery.
 
 ## Out of scope
 
-- Cloud OCR, background queue delivery, multilingual extraction, confidence UI,
+- Background queue delivery, multilingual extraction, confidence UI,
   automatic review/finalization and changes to financial reconciliation.
 - Photo upload: upload.md; image retrieval: image.md; corrections: edit.md and
   items.md; exposing totals differences: totals-check.md.

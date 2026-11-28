@@ -436,5 +436,8 @@ export type SavePlan = {
 export function savePlan(form: ReceiptForm, saved: ReceiptForm, confirm: boolean): SavePlan {
   const fields: Record<string, string | null | boolean> = changedFields(form, saved);
   if (confirm) fields.reviewConfirmed = true;
-  return { items: itemsChanged(form, saved), patch: Object.keys(fields).length > 0 ? fields : null };
+  // The editor displays quantity 1 when stored quantity is null and uses the
+  // line total as its editable price. Confirm must persist those visible values
+  // even when the organizer did not change the row, before server validation.
+  return { items: confirm || itemsChanged(form, saved), patch: Object.keys(fields).length > 0 ? fields : null };
 }

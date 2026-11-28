@@ -10,7 +10,7 @@ export const ParseReceipt = ExpectedRevision.extend({
 });
 const money = z.string().regex(/^\d{1,10}\.\d{2}$/);
 const quantity = z.string().regex(/^\d{1,7}(?:\.\d{1,3})?$/).refine((v) => /[1-9]/.test(v));
-const Extraction = z.object({
+export const Extraction = z.object({
   merchantName: z.string().trim().min(1).max(200).nullable(),
   address: z.string().trim().min(1).max(500).nullable(),
   purchasedAt: z.string().datetime().nullable(),
@@ -20,6 +20,101 @@ const Extraction = z.object({
     unitPrice: money.nullable(), totalPrice: money,
   })).min(1).max(500),
 });
+export type ReceiptExtraction = z.infer<typeof Extraction>;
+
+function cents(value: string | null): number | null {
+  if (value === null || value === "") return null;
+  const amount = Number(value);
+  return Number.isFinite(amount) ? Math.round(amount * 100) : null;
+}
+
+// Model cleanup operates only after the shared schema has validated the data.
+export function normalizeReceiptExtraction(extraction: ReceiptExtraction): ReceiptExtraction {
+  const items = extraction.items
+    .filter((item) => cents(item.totalPrice) !== 0)
+    .map((item) => {
+      const quantity = Number(item.quantity);
+      const lineTotal = cents(item.totalPrice);
+      if (item.unitPrice !== null || !Number.isInteger(quantity) || quantity <= 1 || lineTotal === null || lineTotal % quantity !== 0) return item;
+      return { ...item, unitPrice: (lineTotal / quantity / 100).toFixed(2) };
+    });
+  const normalized = Extraction.safeParse({ ...extraction, items });
+  if (!normalized.success) throw new ApiError("INVALID_INPUT", "Photo has no usable receipt extraction; correct it manually", 400);
+  return normalized.data;
+}
+
+export function parseReceiptExtraction(value: unknown): ReceiptExtraction {
+  // Normalize common model representations here so every parser uses one
+  // application boundary before the shared Extraction schema is applied.
+  let input = value;
+  if (value && typeof value === "object" && !Array.isArray(value)) {
+    const record = value as Record<string, unknown>;
+    const blankToNull = (entry: unknown) => typeof entry === "string" && entry.trim() === "" ? null : entry;
+    const normalizeMoney = (entry: unknown) => {
+      entry = blankToNull(entry);
+      if (typeof entry === "number" && Number.isFinite(entry) && entry >= 0) {
+        const text = String(entry);
+        if (/^\d+(?:\.\d{1,2})?$/.test(text)) return entry.toFixed(2);
+      }
+      if (typeof entry === "string") {
+        const trimmed = entry.trim();
+        if (/^\d+$/.test(trimmed)) return `${trimmed}.00`;
+        if (/^\d+\.\d$/.test(trimmed)) return `${trimmed}0`;
+        return trimmed;
+      }
+      return entry;
+    };
+    const normalizeNullableText = (entry: unknown) => blankToNull(typeof entry === "string" ? entry.trim() : entry);
+    const normalizeQuantity = (entry: unknown) => {
+      entry = blankToNull(entry);
+      return typeof entry === "number" && Number.isFinite(entry) ? String(entry) : typeof entry === "string" ? entry.trim() : entry;
+    };
+    const normalizeDate = (entry: unknown) => {
+      if (typeof entry !== "string") return entry;
+      const dateText = entry.trim();
+      if (!/^\d{4}-\d{2}-\d{2}$/.test(dateText)) return dateText;
+      const date = new Date(`${dateText}T00:00:00.000Z`);
+      return Number.isFinite(date.getTime()) && date.toISOString().slice(0, 10) === dateText ? date.toISOString() : dateText;
+    };
+    const normalized: Record<string, unknown> = {
+      ...record,
+      merchantName: normalizeNullableText(record.merchantName),
+      address: normalizeNullableText(record.address),
+      purchasedAt: normalizeDate(blankToNull(record.purchasedAt)),
+      subtotal: normalizeMoney(record.subtotal),
+      tax: normalizeMoney(record.tax),
+      tip: normalizeMoney(record.tip),
+      total: normalizeMoney(record.total),
+    };
+    if (Array.isArray(record.items)) {
+      normalized.items = record.items.map((raw) => {
+        if (!raw || typeof raw !== "object" || Array.isArray(raw)) return raw;
+        const item = raw as Record<string, unknown>;
+        return {
+          ...item,
+          name: typeof item.name === "string" ? item.name.trim() : item.name,
+          quantity: normalizeQuantity(item.quantity),
+          unitPrice: normalizeMoney(item.unitPrice),
+          totalPrice: normalizeMoney(item.totalPrice),
+        };
+      });
+    }
+    input = normalized;
+  }
+  const parsed = Extraction.safeParse(input);
+  if (!parsed.success) throw new ApiError("INVALID_INPUT", "Photo has no usable receipt extraction; correct it manually", 400);
+  return normalizeReceiptExtraction(parsed.data);
+}
+
+export function checkReceiptTotals(extraction: Pick<ReceiptExtraction, "subtotal" | "tax" | "tip" | "total">) {
+  const subtotal = cents(extraction.subtotal);
+  const tax = cents(extraction.tax);
+  const tip = cents(extraction.tip ?? "0.00");
+  const total = cents(extraction.total);
+  if (subtotal === null || tax === null || tip === null || total === null) return { valid: null, message: "Cannot verify: one or more totals are missing." };
+  const calculated = subtotal + tax + tip;
+  return { valid: calculated === total, calculatedTotal: (calculated / 100).toFixed(2), printedTotal: extraction.total, difference: ((total - calculated) / 100).toFixed(2) };
+}
 
 // Only explicit labels and line prices are extracted. Missing quantities and
 // unit prices remain unknown, even when assuming one would balance the receipt.
@@ -63,9 +158,7 @@ export function extractReceiptText(text: unknown) {
       unitPrice: explicit ? explicit[3] : null, totalPrice: item[2],
     });
   }
-  const parsed = Extraction.safeParse(result);
-  if (!parsed.success) throw new ApiError("INVALID_INPUT", "Photo has no usable receipt extraction; correct it manually", 400);
-  return parsed.data;
+  return parseReceiptExtraction(result);
 }
 
 export async function startReceiptParsing(userId: string, receiptId: string, expectedRevision: number) {
@@ -94,9 +187,9 @@ export async function startReceiptParsing(userId: string, receiptId: string, exp
   });
 }
 
-export async function completeReceiptParsing(userId: string, receiptId: string, revision: number, text: unknown) {
+export async function completeReceiptParsing(userId: string, receiptId: string, revision: number, input: unknown, source: "text" | "structured" = "text") {
   await requireReceiptUser(userId);
-  const extracted = extractReceiptText(text);
+  const extracted = source === "text" ? extractReceiptText(input) : parseReceiptExtraction(input);
   const scope = receiptScope(userId, receiptId);
   return prisma.$transaction(async (tx) => {
     const completed = await tx.receipt.updateMany({
@@ -105,7 +198,7 @@ export async function completeReceiptParsing(userId: string, receiptId: string, 
         merchantName: extracted.merchantName, address: extracted.address,
         purchasedAt: extracted.purchasedAt, subtotal: extracted.subtotal,
         discount: null, tax: extracted.tax, tip: extracted.tip, total: extracted.total,
-        extraction: { text: text as string }, parseStatus: "SUCCEEDED", parseError: null,
+        extraction: source === "text" ? { text: input as string } : { structured: extracted }, parseStatus: "SUCCEEDED", parseError: null,
         reviewedAt: null, revision: { increment: 1 },
       },
     });

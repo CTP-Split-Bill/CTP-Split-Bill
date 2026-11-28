@@ -13,3 +13,4 @@ export {
 } from "./storage";
 export { stagePayload, onStage } from "./notify";
 export { recognizeReceipt } from "./ocr";
+export { parseReceiptWithVision } from "./vision";

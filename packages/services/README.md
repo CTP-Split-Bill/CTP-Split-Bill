@@ -40,6 +40,14 @@ bounded child process. Run `pnpm ocr:setup` before using it. No requests downloa
 models or send images to an external provider. See
 [the OCR runbook](../../docs/runbooks/receipt-ocr.md) for setup and deployment.
 
+### Receipt vision parsing (`src/vision.ts`)
+
+`parseReceiptWithVision(data, contentType)` sends one receipt image to the
+OpenAI-compatible endpoint configured by `CLASSROOM_AI_URL` and
+`CLASSROOM_AI_KEY`, using model `vision`. It runs server-side; the key must not
+be exposed to browser code. The parse route validates the transcription and
+uses local OCR when the API fails or returns no usable item lines.
+
 ### Notify (`src/notify.ts`)
 
 | Export | What it does |
