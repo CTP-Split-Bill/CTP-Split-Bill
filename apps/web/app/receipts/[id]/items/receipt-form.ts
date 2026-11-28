@@ -24,11 +24,9 @@ export type EditorReceipt = {
   status: string;
   pickingOpen: boolean;
   reviewed: boolean;
-  
- // A scan may leave quantity or unit price missing. The form displays a
+  // A scan may leave quantity or unit price missing. The form displays a
   // default quantity and derives unit price from the line total, so the rows
   // can look complete even though Confirm must still send them.
-  
   itemsIncomplete: boolean;
   form: ReceiptForm;
 };
@@ -95,9 +93,7 @@ export function toEditorReceipt(r: {
     status: r.status,
     pickingOpen: r.picksOpenedAt !== null,
     reviewed: r.reviewedAt !== null,
-    reviewed: r.reviewedAt !== null,
     itemsIncomplete: r.items.some((item) => item.quantity == null || item.unitPrice == null),
-    form: {
     form: {
       merchant: r.merchantName ?? "",
       date: purchased,
@@ -444,7 +440,6 @@ export type SavePlan = {
 
 // Confirm resends unchanged incomplete items because the server validates
 // stored values, not the defaults displayed by the form.
-  
 export function savePlan(form: ReceiptForm, saved: ReceiptForm, confirm: boolean, itemsIncomplete: boolean): SavePlan {
   const fields: Record<string, string | null | boolean> = changedFields(form, saved);
   if (confirm) fields.reviewConfirmed = true;

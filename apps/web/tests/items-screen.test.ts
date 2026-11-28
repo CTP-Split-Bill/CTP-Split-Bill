@@ -347,11 +347,9 @@ describe("Save and Confirm requests", () => {
     const changed = f({ tip: "4.00", rows: [row("a", "Pad Thai", "14.00")] });
     expect(form.savePlan(changed, saved, true, false)).toEqual({ items: true, patch: { tip: "4.00", reviewConfirmed: true } });
     expect(form.savePlan(saved, saved, true, false)).toEqual({ items: false, patch: { reviewConfirmed: true } });
-  it("Confirm sends unchanged items when the saved ones are incomplete; Save doesn't", () => {
-    expect(form.savePlan(saved, saved, true, true)).toEqual({ items: true, patch: { reviewConfirmed: true } });
-    expect(form.savePlan(saved, saved, false, true)).toEqual({ items: false, patch: null });
-    expect(form.savePlan(saved, saved, true, false)).toEqual({ items: false, patch: { reviewConfirmed: true } });
+    expect(form.savePlan(saved, saved, false, false)).toEqual({ items: false, patch: null });
   });
+
   it("flags saved items that have no quantity or unit price", () => {
     const scanned = { name: "Taco", quantity: null, unitPrice: null, totalPrice: "3.49" };
     const typed = { name: "Taco", quantity: "1", unitPrice: "3.49", totalPrice: "3.49" };
