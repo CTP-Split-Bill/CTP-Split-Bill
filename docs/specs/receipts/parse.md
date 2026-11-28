@@ -48,6 +48,13 @@ instead of entering every value by hand, then reviews them before splitting.
   OCR execution has a 60-second budget; its worker is terminated on success,
   error or timeout. Setup documents any language-data provisioning separately
   from serving requests. Requests perform no language-data downloads.
+- A line price or labelled amount accepts `.` or `,` as the decimal
+  separator when exactly two digits and the end of the line follow it, with
+  stray spaces allowed around it (`$8 ,99` → 8.99, `$3,49` → 3.49).
+  Dot-matrix fonts print the decimal point as a tick that OCR reads as a
+  comma. A comma followed by three digits (`1,080`) is never a decimal.
+- A `Store:` value that is only a number, optionally followed by a register,
+  terminal or lane (`Store: 7361 | Register: 20`), is not a merchant name.
 - Extraction recognizes conservative item-name/line-price pairs and explicitly
   labelled subtotal, tax, tip and total values. Receipt-level discounts remain
   null for manual correction (receipts/edit.md). Uncertain fields stay null;
@@ -91,7 +98,8 @@ instead of entering every value by hand, then reviews them before splitting.
 
 ## Verify
 
-- Fixture-based tests cover extraction, null fields, malformed/oversized
+- Fixture-based tests cover extraction, comma decimals, numeric store
+  labels, null fields, malformed/oversized
   results, schema bounds and labelled totals without requiring an OCR service.
   Saved synthetic model-response fixtures cover numeric/string values, blank
   optional fields, date normalization, zero-price modifiers, and suggested-tip
