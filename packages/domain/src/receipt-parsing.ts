@@ -149,7 +149,7 @@ export function extractReceiptText(text: unknown) {
       continue;
     }
     // Summary/payment lines and negative adjustments must not become food items.
-    if (/^(?:sub\s*total|tax|tip|total|cash|change|card|visa|mastercard|amex|payment|paid|balance|discount|refund|savings|service|gratuity|amount|thank|tel|phone|order|table|check|receipt|date)\b/i.test(line)) continue;
+    if (/^(?:suggested\s+tip|sub\s*total|(?:state|total)\s+tax|tax|tip|total|cash|change|card|visa|mastercard|amex|payment|paid|balance|discount|refund|savings|service|gratuity|amount|thank|tel|phone|order|table|check|receipt|date)\b/i.test(line)) continue;
     const item = line.match(/^(.+?)\s+\$?(\d+\.\d{2})$/);
     if (!item || !/[a-z]/i.test(item[1]) || /[-−]\s*\$?\s*$/.test(item[1])) continue;
     const explicit = item[1].match(/^(\d+(?:\.\d{1,3})?)\s*[x×]\s+(.+?)\s+@\s*\$?(\d+\.\d{2})$/i);

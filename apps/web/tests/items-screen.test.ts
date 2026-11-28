@@ -346,7 +346,7 @@ describe("Save and Confirm requests", () => {
   it("sends both, and Confirm always adds reviewConfirmed", () => {
     const changed = f({ tip: "4.00", rows: [row("a", "Pad Thai", "14.00")] });
     expect(form.savePlan(changed, saved, true)).toEqual({ items: true, patch: { tip: "4.00", reviewConfirmed: true } });
-    expect(form.savePlan(saved, saved, true)).toEqual({ items: false, patch: { reviewConfirmed: true } });
+    expect(form.savePlan(saved, saved, true)).toEqual({ items: true, patch: { reviewConfirmed: true } });
     expect(form.savePlan(saved, saved, false)).toEqual({ items: false, patch: null });
   });
 

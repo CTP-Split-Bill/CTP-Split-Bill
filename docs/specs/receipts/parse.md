@@ -35,10 +35,15 @@ instead of entering every value by hand, then reviews them before splitting.
 - The endpoint downloads only that receipt's stored image and sends it to the
   configured OpenAI-compatible vision API using `CLASSROOM_AI_URL` and
   `CLASSROOM_AI_KEY`, with model name `vision`. The API is the primary parser.
+  The image leaves the application's hosting environment for this request;
+  see [ADR-0020](../../adr/0020-external-vision-receipt-processing.md).
 - If the vision API fails, returns an oversized/empty result, or its result has
   no usable receipt items, the endpoint runs local English OCR. The adapter
   uses Tesseract.js with locally provisioned language data. Images are sent to
   the configured vision API; they are not sent to a separate OCR service.
+- Printed receipt values take precedence over handwritten total calculations.
+  A clearly handwritten tip may populate the tip field. Suggested-tip tables
+  and handwritten annotations are never item lines.
 - Vision API requests have a 25-second timeout and do not automatically retry.
   OCR execution has a 60-second budget; its worker is terminated on success,
   error or timeout. Setup documents any language-data provisioning separately
@@ -47,7 +52,10 @@ instead of entering every value by hand, then reviews them before splitting.
   labelled subtotal, tax, tip and total values. Receipt-level discounts remain
   null for manual correction (receipts/edit.md). Uncertain fields stay null;
   missing unit price or quantity is not invented. Ambiguous metadata stays
-  null. Discounts and unsupported layouts require manual correction.
+  null. Discounts and unsupported layouts require manual correction. Suggested
+  tip rows, state/total tax labels and payment lines are not items. The shared
+  domain parser normalizes model number/string forms and date-only values before
+  validating both vision and OCR extraction against `Extraction`.
 - At least one usable item is required for success. There are at most 500
   items, with unique sequential line numbers and money/quantity values within
   the existing schema bounds. Raw OCR text is internal extraction data.
@@ -85,6 +93,10 @@ instead of entering every value by hand, then reviews them before splitting.
 
 - Fixture-based tests cover extraction, null fields, malformed/oversized
   results, schema bounds and labelled totals without requiring an OCR service.
+  Saved synthetic model-response fixtures cover numeric/string values, blank
+  optional fields, date normalization, zero-price modifiers, and suggested-tip
+  and payment-line exclusion. They are representative fixtures, not the six
+  real-photo outputs from the issue.
 - Route tests cover authentication, ownership, deletion, revision/state guards,
   actual persisted extracted values, assignment cleanup, rollback, failure
   preservation, timeout cleanup, abandoned-attempt recovery and competing writes.

@@ -1,5 +1,4 @@
 import OpenAI from "openai";
-import { log } from "@project/log";
 import { MAX_ATTACHMENT_BYTES } from "./storage";
 
 const MAX_RESPONSE_CHARS = 100_000;
@@ -11,7 +10,8 @@ Rules:
 - Money values are plain numbers with two decimals, with no currency symbol or comma.
 - purchasedAt must be YYYY-MM-DD. Use null when uncertain; never guess.
 - tax is only a line labeled tax. A service fee or percentage fee goes in tip.
-- tip is only a printed tip or clearly handwritten tip. Ignore suggested-tip tables.`;
+- Use printed receipt fields as authoritative. A clearly handwritten tip may be recorded as tip, but do not use a handwritten total calculation to replace the printed receipt total.
+- Ignore suggested-tip tables.`;
 
 function contentText(content: unknown): string {
   if (typeof content === "string") return content;
@@ -51,7 +51,7 @@ function extractJsonObject(text: string): unknown {
   throw new Error("Vision API output contained incomplete JSON");
 }
 
-export async function parseReceiptWithVision(data: Uint8Array, contentType: string): Promise<unknown> {
+export async function requestReceiptVisionRaw(data: Uint8Array, contentType: string): Promise<string> {
   if (!data.byteLength || data.byteLength > MAX_ATTACHMENT_BYTES) throw new Error("Receipt image size is invalid");
   if (!["image/jpeg", "image/png", "image/webp", "image/gif"].includes(contentType)) {
     throw new Error("Receipt image type is unsupported");
@@ -77,10 +77,11 @@ export async function parseReceiptWithVision(data: Uint8Array, contentType: stri
   if (typeof text !== "string" || !text.trim() || text.length > MAX_RESPONSE_CHARS) {
     throw new Error("Vision API returned no usable receipt data");
   }
+  return text;
+}
+
+export async function parseReceiptWithVision(data: Uint8Array, contentType: string): Promise<unknown> {
+  const text = await requestReceiptVisionRaw(data, contentType);
   const decoded = extractJsonObject(text);
-  const purchasedAt = decoded && typeof decoded === "object" && !Array.isArray(decoded)
-    ? (decoded as Record<string, unknown>).purchasedAt
-    : undefined;
-  log.info({ purchasedAt }, "temporary vision receipt date diagnostic");
   return decoded;
 }

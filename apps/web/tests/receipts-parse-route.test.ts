@@ -3,7 +3,7 @@ import { prisma } from "@project/db";
 import { completeReceiptParsing, failReceiptParsing, startReceiptParsing } from "@project/domain";
 
 const identity = vi.hoisted(() => ({ userId: "parse-owner" }));
-const storage = vi.hoisted(() => ({ downloadAttachment: vi.fn(), recognizeReceipt: vi.fn() }));
+const storage = vi.hoisted(() => ({ downloadAttachment: vi.fn(), recognizeReceipt: vi.fn(), parseReceiptWithVision: vi.fn() }));
 const cache = vi.hoisted(() => ({ revalidatePath: vi.fn() }));
 vi.mock("@project/auth", () => ({ currentUserId: async () => identity.userId }));
 vi.mock("@project/services", () => storage);
@@ -28,6 +28,7 @@ beforeEach(async () => {
   identity.userId = "parse-owner";
   cache.revalidatePath.mockReset();
   storage.downloadAttachment.mockReset().mockResolvedValue({ data: Uint8Array.from([1, 2, 3]), contentType: "image/png" });
+  storage.parseReceiptWithVision.mockReset().mockRejectedValue(new Error("private vision failure"));
   storage.recognizeReceipt.mockReset().mockResolvedValue(text);
   const receipt = await prisma.receipt.create({ data: {
     ownerId: "parse-owner", imageBlobName: "parse/private.png", imageContentType: "image/png",
@@ -48,6 +49,21 @@ const request = (body: unknown = { expectedRevision: 1 }, receiptId = id) => POS
 }), { params: Promise.resolve({ id: receiptId }) });
 
 describe("receipt parsing POST", () => {
+  it("falls back from vision to OCR and keeps revision guards active during fallback", async () => {
+    storage.recognizeReceipt.mockImplementationOnce(async () => {
+      expect(await snapshot()).toMatchObject({ revision: 2, parseStatus: "PARSING" });
+      expect((await request({ expectedRevision: 2 })).status).toBe(409);
+      return text;
+    });
+
+    const response = await request();
+    expect(response.status).toBe(200);
+    expect(await response.json()).toMatchObject({ revision: 3, parseStatus: "SUCCEEDED", merchantName: "Corner Cafe", total: "16" });
+    expect(storage.parseReceiptWithVision).toHaveBeenCalledExactlyOnceWith(Uint8Array.from([1, 2, 3]), "image/png");
+    expect(storage.recognizeReceipt).toHaveBeenCalledExactlyOnceWith(Uint8Array.from([1, 2, 3]));
+    expect((await snapshot()).items.map((item) => item.name)).toEqual(["Soup", "Tea"]);
+  });
+
   it("persists extracted fields and unverified items, clearing old sharing while keeping the roster/payer", async () => {
     const before = await snapshot();
     const response = await request({ expectedRevision: 1, ownerId: "parse-other", total: "0.01" });
