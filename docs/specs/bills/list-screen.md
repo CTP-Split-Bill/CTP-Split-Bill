@@ -20,6 +20,7 @@ mis-tap.
   rules the summary's `nextStep` reuses.
 - apps/web/app/api/receipts/summary/route.ts: summary collection GET.
 - apps/web/app/page.tsx: home screen fetch and the signed-out landing.
+- apps/web/app/HowItWorks.tsx: client leaf for the landing's steps.
 - apps/web/app/lib/format.ts: summary to display-ready row props, grouping
   into sections, status and delete-dialog copy.
 - apps/web/app/BillList.tsx: client list leaf that owns the sections, the
@@ -167,11 +168,38 @@ mis-tap.
 - The endpoint returns raw decimal and ISO date strings. The page formats
   money and dates before they reach `BillRow`.
 - `/` stays public (auth/sign-in.md). A signed-out visitor sees a short
-  landing with a Sign in link to `/login`; the summary query never runs for
-  them.
+  landing, the logo and large type centered in the content column, with a
+  Sign in link to `/login`; the summary query never runs for them.
 - Missing session identity returns 401. An unknown current user returns 401.
   Unexpected failures return the standard generic 500. Errors use
   `{ error: { code, message } }`; raw errors are not returned.
+
+### Landing steps
+
+Below the landing's Sign in link, "How it works" teaches the app in four
+numbered steps, each a title and a detail:
+
+| # | Title | Detail |
+|---|---|---|
+| 1 | Scan Your Receipt | Using AI-powered receipt scanner |
+| 2 | Invite Your Friends | Split with as many people as you want |
+| 3 | Choose Your Items | Each person grabs what they ordered |
+| 4 | Get Your Bill | Receive a personalized list with what you owe |
+
+- From 768px wide there is one card. Clicking it slides it left to right
+  across the screen to the next step's position and replaces its number and
+  text. A row of dots under the track marks the current step and jumps to any
+  step. The track is wider than the content column but never scrolls the page
+  sideways. Each change is announced to screen readers.
+- Below 768px the four cards are stacked. Tapping one scrolls the next into
+  view and moves focus to it.
+- Each step has its own color, `--color-person-1` to `--color-person-4` in
+  step order, on its number and its dot. The current dot is also larger and
+  outlined in `--color-ink`, so color is not the only cue.
+- The last card reads "Start over" and returns to step 1; the rest read
+  "Next step". The steps never advance on their own.
+- Cards are buttons, so Enter and Space work as a click does. With reduced
+  motion requested, the card and the scroll move without animation.
 
 ## Examples
 
@@ -238,7 +266,11 @@ mis-tap.
   Delete separately, and the Settled toggle; Enter on Delete opens the
   dialog, which keeps focus inside, Escape returns focus to that Delete, and
   the toast's Undo is reachable.
-- Open `/` signed out: the landing shows with a Sign in link, not an error.
+- Open `/` signed out: the landing shows centered with a Sign in link, not
+  an error; it fits at 375px with no horizontal scroll. At 1280px, clicking
+  the card moves it right through steps 1 to 4 and back to 1, and a dot jumps
+  to its step. At 375px, tapping each card scrolls to the next. Repeat both
+  by keyboard.
 - Complete the phone pass in web.md at 375px for the heading, sections,
   rows (a long name truncates, the total doesn't wrap), Edit mode, dialog, toast
   and New receipt action.
@@ -269,6 +301,8 @@ mis-tap.
 - The list is a client leaf next to the page (`app/BillList.tsx`), not a
   domain component, because it fetches and owns state; `BillRow` stays a
   presentational layer-2 component (components.md).
+- The landing steps render both layouts and CSS shows one, so the server
+  markup is right at any width without measuring the screen.
 - `unpaidCount` and `outstanding` are summary fields rather than a fetch when
   the dialog opens, so the dialog is ready immediately and needs no loading
   state.

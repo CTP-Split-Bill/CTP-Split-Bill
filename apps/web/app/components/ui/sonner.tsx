@@ -10,7 +10,8 @@ import {
 import { Toaster as Sonner, type ToasterProps } from "sonner"
 
 // Edited from the generated file: dark mode follows the OS (components.md),
-// so the theme is "system" rather than read from next-themes.
+// so the theme is "system" rather than read from next-themes, and fontFamily
+// replaces sonner's own system font stack.
 const Toaster = ({ ...props }: ToasterProps) => {
   return (
     <Sonner
@@ -25,6 +26,7 @@ const Toaster = ({ ...props }: ToasterProps) => {
       }}
       style={
         {
+          fontFamily: "var(--font-sans)",
           "--normal-bg": "var(--popover)",
           "--normal-text": "var(--popover-foreground)",
           "--normal-border": "var(--border)",

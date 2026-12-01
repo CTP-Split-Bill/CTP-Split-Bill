@@ -1,0 +1,27 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 512 512" width="512" height="512">
+  <title>Split Bill</title>
+  <!-- Colors are token values from globals.css (docs/specs/components.md, "Logo"):
+       light brand 0f766e, person-1 7dd3c0, person-2 fca58a, person-3 c4b5fd, person-4 f5d06b. -->
+  <rect width="512" height="512" rx="116" fill="#0f766e"/>
+  <!-- The receipt, torn in two -->
+  <g transform="translate(0 4) rotate(6 256 250)">
+    <g fill="#ffffff" stroke="#ffffff" stroke-width="10" stroke-linejoin="round">
+      <path d="M148 98 164 82 188 106 212 82 236 106 260 82 280 100 212 400 148 400Z"/>
+      <path d="M310 92 326 106 346 82 366 98 366 400 240 400Z"/>
+    </g>
+    <path transform="translate(199 190) scale(.82) translate(-199 -190)" d="M232 160c0-18-14-28-32-28-19 0-33 11-33 28 0 38 66 20 66 58 0 19-15 29-34 29-20 0-34-10-34-28M199 116v16M199 247v16" fill="none" stroke="#0f766e" stroke-width="20" stroke-linecap="round" stroke-linejoin="round"/>
+    <path d="M314 168h26M304 214h36M294 260h46M182 314h28" fill="none" stroke="#7dd3c0" stroke-width="20" stroke-linecap="round"/>
+  </g>
+  <!-- The two people; the tile-colored outline cuts them out of the receipt -->
+  <g stroke="#0f766e" stroke-width="24" stroke-linejoin="round" paint-order="stroke">
+    <g fill="#fca58a" transform="rotate(-10 100 350)">
+      <path d="M30 428c0-50 28-82 70-82s70 32 70 82q0 8-8 8H38q-8 0-8-8Z"/>
+      <circle cx="100" cy="290" r="40"/>
+    </g>
+    <g fill="#c4b5fd" transform="rotate(10 412 350)">
+      <path d="M342 428c0-50 28-82 70-82s70 32 70 82q0 8-8 8H350q-8 0-8-8Z"/>
+      <circle cx="412" cy="290" r="40"/>
+    </g>
+  </g>
+  <path d="M120 190 94 148M84 222 42 196M420 200 454 162" fill="none" stroke="#f5d06b" stroke-width="24" stroke-linecap="round"/>
+</svg>

@@ -29,6 +29,25 @@ describe("home page", () => {
     expect(mocks.listReceiptSummaries).not.toHaveBeenCalled();
   });
 
+  it("teaches a signed-out visitor the four steps in order, starting the sliding card on step 1", async () => {
+    mocks.currentUserId.mockResolvedValue("");
+    const html = renderToStaticMarkup((await Home()) as ReactElement);
+    const [sliding, stacked] = html.split("md:hidden");
+    const titles = ["Scan Your Receipt", "Invite Your Friends", "Choose Your Items", "Get Your Bill"];
+    const positions = titles.map((title) => stacked.indexOf(`${title}</span>`));
+    expect(positions.every((at, i) => at > (positions[i - 1] ?? -1))).toBe(true);
+    expect([...stacked.matchAll(/Step <\/span>(\d)/g)].map((m) => m[1])).toEqual(["1", "2", "3", "4"]);
+    const fills = ["bg-person-1", "bg-person-2", "bg-person-3", "bg-person-4"];
+    expect(stacked.match(/bg-person-\d/g)).toEqual(fills);
+    // The card's own number, then one dot per step.
+    expect(sliding.match(/bg-person-\d/g)).toEqual(["bg-person-1", ...fills]);
+    expect(stacked.match(/Next step/g)).toHaveLength(3);
+    expect(stacked.match(/Start over/g)).toHaveLength(1);
+    expect(sliding).toContain("translateX(0%)");
+    expect(sliding).toContain("Step 1 of 4: Scan Your Receipt");
+    expect(sliding).not.toContain("Invite Your Friends</span>");
+  });
+
   it("shows a signed-in organizer their bills list for their own id", async () => {
     mocks.currentUserId.mockResolvedValue("u1");
     const page = (await Home()) as ReactElement<{ children: ReactElement[] }>;
