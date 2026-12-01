@@ -4,7 +4,7 @@
 // them up into place, and shakes them on click.
 // Spec: docs/specs/components.md, "The shell".
 import { useRef } from "react";
-import logo from "./logo.svg";
+import logo from "../logo.svg";
 
 // The marks exactly as logo.svg draws them; "#plain" hides them in the image.
 const MARKS = ["M99 190 78 155", "M69 216 35 195", "M443 197 471 165"];

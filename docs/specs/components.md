@@ -25,8 +25,9 @@ query plan or a currency decision into whatever screen renders it next.
   `TableCell`), `checkbox.tsx` (`Checkbox`), and `toggle-group.tsx`
   (`ToggleGroup`, `ToggleGroupItem`).
 - `apps/web/app/components/` (outside `ui/`) — **layer 2**, domain
-  components: `BillRow.tsx`, `UserMenu.tsx`, `PersonAvatar.tsx`, and the async-state blocks
-  `LoadingState.tsx`, `EmptyState.tsx` and `ErrorState.tsx`.
+  components: `BillRow.tsx`, `UserMenu.tsx`, `PersonAvatar.tsx`, `HomeLink.tsx`,
+  `HowItWorks.tsx`, and the async-state blocks `LoadingState.tsx`,
+  `EmptyState.tsx` and `ErrorState.tsx`.
 - `apps/web/app/lib/cn.ts` — `cn()`, the `clsx` + `tailwind-merge` helper
   layer-1 files merge `className` through.
 - `apps/web/components.json` — shadcn CLI config: `new-york` style,
@@ -66,12 +67,13 @@ query plan or a currency decision into whatever screen renders it next.
 1. **Props in, JSX out.** No Prisma, no `fetch`, no `currentUserId()`, and
    no import from `@project/domain`, `@project/db`, `@project/services`, or
    `@project/auth`. Imports are React, layer-1 primitives, sibling
-   components, and types. This is the rule a reviewer greps for.
+   components, the logo image, and types. This is the rule a reviewer greps for.
 2. **No client boundary without state.** A domain component carries
    `"use client"` only if it owns state, an effect, or an event handler
    itself. Rendering a client primitive does not make the parent a client
-   component. `UserMenu` is the one that does: it owns the handler that
-   keeps the menu open while sign-out submits.
+   component. Three do: `UserMenu` owns the handler that keeps the menu open
+   while sign-out submits, `HomeLink` the one that shakes the logo's marks, and
+   `HowItWorks` the step on show.
 3. **No `className` or `variant` prop.** A domain component may pass
    `className` and `variant` *down* to primitives; it does not accept them
    *from* screens. The overridable surface ends at layer 1. A screen that
@@ -202,7 +204,7 @@ header, `<main>` or toast host.
   account slot on the right, at the edges of the window at every width rather
   than of the content column. Both are at least 44px tall, and the bar fits a
   375px viewport with no horizontal scroll.
-- **The header logo's yellow marks** (`app/HomeLink.tsx`) are hidden at rest.
+- **The header logo's yellow marks** (`app/components/HomeLink.tsx`) are hidden at rest.
   Hovering or keyboard-focusing the home link springs them up into the
   position `logo.svg` gives them, and they drop away afterwards. Pressing the
   link, by pointer or Enter, rocks each mark twice on its own: its ends swing
@@ -359,7 +361,7 @@ money and date values before they reach the presenter.
   `grep -rE "@project/(domain|db|services|auth)|currentUserId|prisma" apps/web/app/components/ --exclude-dir=ui`
   returns nothing.
 - Layer-2 rule 2: `grep -r "use client" apps/web/app/components/ --exclude-dir=ui`
-  returns only `UserMenu.tsx`.
+  returns only `HomeLink.tsx`, `HowItWorks.tsx` and `UserMenu.tsx`.
 - Layer-2 rules 3 and 6: `grep -rnE "className\??:|variant\??:|dark:" apps/web/app/components/ --exclude-dir=ui`
   returns nothing.
 - Token rule: `grep -rE "(neutral|gray|slate|zinc|blue)-[0-9]" apps/web/app/`

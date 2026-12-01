@@ -20,7 +20,7 @@ mis-tap.
   rules the summary's `nextStep` reuses.
 - apps/web/app/api/receipts/summary/route.ts: summary collection GET.
 - apps/web/app/page.tsx: home screen fetch and the signed-out landing.
-- apps/web/app/HowItWorks.tsx: client leaf for the landing's steps.
+- apps/web/app/components/HowItWorks.tsx: client leaf for the landing's steps.
 - apps/web/app/lib/format.ts: summary to display-ready row props, grouping
   into sections, status and delete-dialog copy.
 - apps/web/app/BillList.tsx: client list leaf that owns the sections, the

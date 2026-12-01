@@ -8,7 +8,7 @@ import { Suspense } from "react";
 import { currentUserId, signOut } from "@project/auth";
 import { getCurrentUser } from "@project/domain";
 import { log } from "@project/log";
-import { HomeLink } from "./HomeLink";
+import { HomeLink } from "./components/HomeLink";
 import { UserMenu } from "./components/UserMenu";
 import { Skeleton } from "./components/ui/skeleton";
 import { Toaster } from "./components/ui/sonner";

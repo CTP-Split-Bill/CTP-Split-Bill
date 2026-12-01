@@ -5,7 +5,7 @@ import { createElement } from "react";
 import { renderToStaticMarkup } from "react-dom/server";
 import { expect, it } from "vitest";
 
-const { HomeLink } = await import("../app/HomeLink");
+const { HomeLink } = await import("../app/components/HomeLink");
 
 it("draws the same marks as logo.svg over its plain view, in a link home", () => {
   const html = renderToStaticMarkup(createElement(HomeLink));
