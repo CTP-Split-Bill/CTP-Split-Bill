@@ -102,7 +102,7 @@ export function listSummary(receipts: { section: SectionKey; outstanding: string
   return { amount: formatMoney(sumMoney(owed.map((r) => r.outstanding))), text: toFinish ? `${from} · ${finish}` : from };
 }
 
-// The row link's accessible name: "<name>, <total>, <status>", with the
+// The bill card's accessible name: "<name>, <total>, <status>", with the
 // status's "·" read as a comma rather than announced.
 export function rowLabel(row: BillRowProps): string {
   return [row.name, row.total === "—" ? null : row.total, row.status.replaceAll(" · ", ", ")]

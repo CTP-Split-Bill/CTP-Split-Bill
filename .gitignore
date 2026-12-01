@@ -2,6 +2,7 @@ node_modules/
 .next/
 .pglite/
 .env*
+.env.local
 !.env.example
 *.tsbuildinfo
 next-env.d.ts

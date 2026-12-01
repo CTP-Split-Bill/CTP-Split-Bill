@@ -318,7 +318,7 @@ segments in `brand`. `untitled` renders the name in muted ink.
 | `stepsDone` | a draft's `nextStep` position, 0–4 | null once finalized |
 
 `BillRow` is not a link and has no controls: the home list wraps it in the
-row link and, in Edit mode, adds the Delete button beside it. It does not decide which receipts exist
+button that opens the bill's options, so it is built from spans. It does not decide which receipts exist
 or who may see one. That scoping is [the bills list screen](bills/list-screen.md), and the loading,
 empty, and error states around the list are the async-honesty standard in
 [web](web.md) — owned by the screen, not by the row.

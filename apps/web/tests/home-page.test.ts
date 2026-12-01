@@ -58,7 +58,7 @@ describe("home page", () => {
     expect(header).toMatch(/<a[^>]*href="\/receipts\/new"[^>]*>New receipt<\/a>/);
   });
 
-  it("links each bill card to its receipt", async () => {
+  it("offers each bill's receipt in its options", async () => {
     mocks.currentUserId.mockResolvedValue("u1");
     mocks.listReceiptSummaries.mockResolvedValue([
       { id: "r 1", status: "DRAFT", merchantName: "Noodle Bar", title: null, total: "12.50",
@@ -69,6 +69,6 @@ describe("home page", () => {
     const html = renderToStaticMarkup(
       (await (list.type as (props: { userId: string }) => Promise<ReactElement>)(list.props)),
     );
-    expect(html).toMatch(/<a[^>]*href="\/receipts\/r%201"[^>]*>[\s\S]*Noodle Bar[\s\S]*<\/a>/);
+    expect(html).toMatch(/<a[^>]*aria-label="Continue Noodle Bar"[^>]*href="\/receipts\/r%201"/);
   });
 });
