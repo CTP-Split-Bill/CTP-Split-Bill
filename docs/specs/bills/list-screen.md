@@ -20,11 +20,12 @@ mis-tap.
   rules the summary's `nextStep` reuses.
 - apps/web/app/api/receipts/summary/route.ts: summary collection GET.
 - apps/web/app/page.tsx: home screen fetch and the signed-out landing.
+- apps/web/app/components/HowItWorks.tsx: client leaf for the landing's steps.
 - apps/web/app/lib/format.ts: summary to display-ready row props, grouping
   into sections, status and delete-dialog copy.
 - apps/web/app/BillList.tsx: client list leaf that owns the sections, the
-  Settled toggle, each row's delete button, the delete confirmation and the Undo
-  toast.
+  Settled toggle, each bill card and the options under it, the delete
+  confirmation and the Undo toast.
 - apps/web/app/components/BillRow.tsx: one receipt row (presentational).
 - packages/db/src/seed-examples.ts (`pnpm db:seed:examples`): example
   receipts for a signed-in account, for local review.
@@ -92,9 +93,8 @@ mis-tap.
 - Settled starts collapsed: its heading is a toggle button "Settled n"
   with `aria-expanded`. When it is the only section, it has a plain heading
   and is always open. The choice is not remembered across visits.
-- Each row is one link to `/receipts/[id]`, which redirects to the receipt's
-  next step (receipts/flow.md); a finalized receipt opens on Finalize. A row
-  shows, in the language of the screen:
+- Each row is a card, and the card is a button that opens its options (below).
+  A row shows, in the language of the screen:
   - first line: the name (merchant, then title, then "Untitled receipt";
     truncated to one line) and the total, right-aligned with tabular figures
     ("—" when there is none yet; it never wraps);
@@ -127,15 +127,25 @@ mis-tap.
 
 - A draft with no merchant, title or total shows its "Untitled receipt" name
   in muted ink, so an abandoned upload reads differently from a real one.
-- The row link's accessible name is short: "<name>, <total>, <status>", with
+- The card's accessible name is short: "<name>, <total>, <status>", with
   the total left out when there is none and the status's "·" read as a comma.
-- Rows carry no delete control at rest. An **Edit** button beside the
-  summary line turns on Edit mode, and becomes **Done** (primary) while it is
-  on. In Edit mode each row shows a danger-coloured text button **Delete**,
-  labelled "Delete <name>", at the end of the row, beside the link, not
-  inside it, so Tab reaches the row link and its Delete as separate stops.
-  Row links still open receipts in Edit mode. Done, or leaving the page,
-  turns Edit mode off; it is not remembered.
+- Clicking a card slides a second, smaller card out from underneath it, and
+  clicking again slides it back. A chevron on the bill card turns over with it.
+  One card is open at a time, and none is remembered across visits. The
+  options end up on screen: opening a card near the bottom scrolls to them.
+- The options are a link and a danger-coloured button, side by side. The link
+  goes to `/receipts/[id]`, which redirects to the receipt's next step
+  (receipts/flow.md); a finalized receipt opens on Finalize.
+
+  | Section | Link | Button |
+  |---|---|---|
+  | In progress | Continue | Delete |
+  | Waiting on payment, Settled | View Details | Delete |
+
+- The card has `aria-expanded`, and each option's accessible name ends with
+  the receipt's name ("Delete Taco Night"). Opening leaves focus on the card,
+  and Tab reaches the link, then Delete. Closed options are `inert`. With
+  reduced motion requested the options appear without sliding.
 - **Delete** opens an `AlertDialog` titled "Delete this receipt?" with
   **Cancel** and a destructive **Delete** action with a trash icon. The
   dialog shows the receipt itself, so the organizer confirms the right one:
@@ -145,15 +155,14 @@ mis-tap.
   working." ("1 person still owes" for one). Every dialog ends "You can undo
   this right after." Screen readers get the same content as the dialog's
   description. Cancel or Escape closes it and returns focus to the row's
-  Delete button.
+  Delete button, with its options still open.
 - Confirming sends `DELETE /api/receipts/[id]` (receipts/delete.md). The row
   leaves the list as soon as the user confirms, and a section left empty
-  disappears; Edit mode stays on and focus moves to the **Done** button (or to
-  the "Your bills" heading when the list is now empty). On 204 a toast reads
+  disappears; focus moves to the "Your bills" heading. On 204 a toast reads
   "Deleted <name>" with an **Undo** action. If the list is now empty, the
   empty state shows.
 - **Undo** sends `POST /api/receipts/[id]/restore` and the row returns in its
-  original section and place. A 409 (already restored) also returns the row.
+  original section and place, with its options closed. A 409 (already restored) also returns the row.
 - If delete fails, the row returns and an error toast reads "Couldn't delete
   <name>. Try again." A 404 means the receipt is already gone: the row stays
   removed with no error. If restore fails, an error toast reads "Couldn't
@@ -167,11 +176,38 @@ mis-tap.
 - The endpoint returns raw decimal and ISO date strings. The page formats
   money and dates before they reach `BillRow`.
 - `/` stays public (auth/sign-in.md). A signed-out visitor sees a short
-  landing with a Sign in link to `/login`; the summary query never runs for
-  them.
+  landing, the logo and large type centered in the content column, with a
+  Sign in link to `/login`; the summary query never runs for them.
 - Missing session identity returns 401. An unknown current user returns 401.
   Unexpected failures return the standard generic 500. Errors use
   `{ error: { code, message } }`; raw errors are not returned.
+
+### Landing steps
+
+Below the landing's Sign in link, "How it works" teaches the app in four
+numbered steps, each a title and a detail:
+
+| # | Title | Detail |
+|---|---|---|
+| 1 | Scan Your Receipt | Using AI-powered receipt scanner |
+| 2 | Invite Your Friends | Split with as many people as you want |
+| 3 | Choose Your Items | Each person grabs what they ordered |
+| 4 | Get Your Bill | Receive a personalized list with what you owe |
+
+- From 768px wide there is one card. Clicking it slides it left to right
+  across the screen to the next step's position and replaces its number and
+  text. A row of dots under the track marks the current step and jumps to any
+  step. The track is wider than the content column but never scrolls the page
+  sideways. Each change is announced to screen readers.
+- Below 768px the four cards are stacked. Tapping one scrolls the next into
+  view and moves focus to it.
+- Each step has its own color, `--color-person-1` to `--color-person-4` in
+  step order, on its number and its dot. The current dot is also larger and
+  outlined in `--color-ink`, so color is not the only cue.
+- The last card reads "Start over" and returns to step 1; the rest read
+  "Next step". The steps never advance on their own.
+- Cards are buttons, so Enter and Space work as a click does. With reduced
+  motion requested, the card and the scroll move without animation.
 
 ## Examples
 
@@ -196,7 +232,7 @@ mis-tap.
 | Delete the last receipt | Empty state with New receipt action |
 | Delete fails (network or 500) | Row returns; "Couldn't delete <name>. Try again." |
 | Delete returns 404 (deleted elsewhere) | Row stays removed; no error |
-| Edit, then Done | Delete buttons appear on every row, then go away |
+| Click a card, then another | The first card's options slide away; the second's slide out |
 | Cancel or Escape in the dialog | Nothing changes; focus back on the row's Delete |
 
 ## Verify
@@ -217,9 +253,10 @@ mis-tap.
 - Component tests render `BillRow` from literal props: name, total, date and
   status appear untouched, the status takes each state's colour, and the step
   bar fills to `stepsDone` and is absent when it is null.
-- bill-list.test.ts renders the Edit toggle with no Delete buttons at rest,
-  and in Edit mode a Delete button outside each row link with its accessible
-  name, hides empty sections, shows each heading's count and the
+- bill-list.test.ts renders every card closed with inert options and no Edit
+  button, and one open card with its link and Delete outside the card's own
+  button, with their accessible names; the link's label for each kind of
+  receipt; hides empty sections, shows each heading's count and the
   Waiting on payment total, renders Settled collapsed with
   `aria-expanded="false"` (open, with a plain heading, when it is the only
   section) and shows
@@ -234,13 +271,18 @@ mis-tap.
 - Drill (`pnpm dev`, signed in): delete a receipt, then Undo; it returns to
   its section and its pick link still opens. Delete it again without Undo and
   reload; it stays gone.
-- Keyboard-only: Tab reaches Edit, then in Edit mode each row link and its
-  Delete separately, and the Settled toggle; Enter on Delete opens the
+- Keyboard-only: Tab reaches each card and the Settled toggle, skipping closed
+  options; Enter on a card opens it and Tab then reaches its link and its
+  Delete separately; Enter on Delete opens the
   dialog, which keeps focus inside, Escape returns focus to that Delete, and
   the toast's Undo is reachable.
-- Open `/` signed out: the landing shows with a Sign in link, not an error.
+- Open `/` signed out: the landing shows centered with a Sign in link, not
+  an error; it fits at 375px with no horizontal scroll. At 1280px, clicking
+  the card moves it right through steps 1 to 4 and back to 1, and a dot jumps
+  to its step. At 375px, tapping each card scrolls to the next. Repeat both
+  by keyboard.
 - Complete the phone pass in web.md at 375px for the heading, sections,
-  rows (a long name truncates, the total doesn't wrap), Edit mode, dialog, toast
+  rows (a long name truncates, the total doesn't wrap), an open card, dialog, toast
   and New receipt action.
 
 ## Constraints & decisions
@@ -269,13 +311,15 @@ mis-tap.
 - The list is a client leaf next to the page (`app/BillList.tsx`), not a
   domain component, because it fetches and owns state; `BillRow` stays a
   presentational layer-2 component (components.md).
+- The landing steps render both layouts and CSS shows one, so the server
+  markup is right at any width without measuring the screen.
 - `unpaidCount` and `outstanding` are summary fields rather than a fetch when
   the dialog opens, so the dialog is ready immediately and needs no loading
   state.
-- Delete lives behind one Edit toggle rather than a control on every row:
-  deleting is rare, and a per-row icon or menu repeats a destructive action
-  down the list and competes with the status. A text "Delete" in Edit mode
-  says what it does without an icon to decode.
+- Delete lives in each card's options rather than on every row or behind a
+  page-wide Edit mode: rows stay clean at rest, and one click on the bill
+  shows everything that can be done with it. The cost is a second click to
+  open a receipt. Every section works the same way, so any bill can be deleted.
 - Delete hides the row before the server answers because the toast is the
   undo path; waiting would make the row linger after the user confirmed.
 - The toast is the only restore path. There is no deleted-receipts screen.

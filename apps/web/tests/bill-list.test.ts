@@ -1,5 +1,5 @@
 // The home list (docs/specs/bills/list-screen.md): sections by what each
-// receipt needs next, row status copy, and the ⋯ menu as its own Tab stop.
+// receipt needs next, row status copy, and the options under each card.
 import { createElement as h } from "react";
 import { renderToStaticMarkup } from "react-dom/server";
 import { describe, expect, it, vi } from "vitest";
@@ -29,10 +29,10 @@ function toItem(r: ReceiptSummary) {
   };
 }
 
-function renderSections(receipts: ReceiptSummary[], editing: boolean) {
+function renderSections(receipts: ReceiptSummary[], openId: string | null) {
   const items = receipts.map(toItem);
   return renderToStaticMarkup(h(Sections, {
-    sections: [{ key: "progress", items }], editing, settledOpen: true, onToggleSettled() {},
+    sections: [{ key: "progress", items }], openId, onToggleCard() {}, settledOpen: true, onToggleSettled() {},
     settledId: "s", registerTrigger() {}, onDelete() {},
   }));
 }
@@ -48,21 +48,37 @@ function render(receipts: ReceiptSummary[]) {
 }
 
 describe("BillList", () => {
-  it("hides delete controls until Edit, behind one Edit toggle", () => {
+  it("starts every card closed, its options inert, with no Edit button", () => {
     const html = render([summary(), summary({ id: "r 2", merchantName: "Taco Bar" })]);
-    expect(html).toMatch(/<button[^>]*>Edit<\/button>/);
-    expect(html).not.toContain('aria-label="Delete');
+    expect(html).not.toContain("Edit");
+    expect(html.match(/aria-expanded="false"/g)).toHaveLength(2);
+    expect(html.match(/ inert=""/g)).toHaveLength(2);
   });
 
-  it("in Edit mode, puts a Delete button beside each row link, not inside it", () => {
-    const html = renderSections([summary()], true);
-    const link = html.match(/<a[^>]*href="\/receipts\/r%201"[^>]*>[\s\S]*?<\/a>/)?.[0];
-    expect(link).toContain("Noodle Bar");
-    expect(link).toContain('aria-label="Noodle Bar, $12.50, Next: check items"');
-    expect(link).not.toContain("<button");
-    const after = html.slice(html.indexOf(link!) + link!.length);
-    expect(after).toMatch(/<button[^>]*aria-label="Delete Noodle Bar"[^>]*>Delete<\/button>/);
-    expect(renderSections([summary()], false)).not.toContain('aria-label="Delete');
+  it("opens only the chosen card, with Continue and Delete beside the card's button", () => {
+    const html = renderSections([summary(), summary({ id: "r 2", merchantName: "Taco Bar" })], "r 1");
+    const [first, second] = html.split("</li>");
+    const [card] = first.match(/<button[^>]*aria-label="Noodle Bar, \$12\.50, Next: check items"[\s\S]*?<\/button>/)!;
+    expect(card).toContain('aria-expanded="true"');
+    // Buttons and links can't nest, and a button holds no block elements.
+    expect(card).not.toMatch(/<(a|div|p)[ >]/);
+    const controls = card.match(/aria-controls="([^"]+)"/)![1];
+    const options = first.slice(first.indexOf(card) + card.length);
+    expect(options).toContain(`id="${controls}"`);
+    expect(options).not.toContain("inert");
+    expect(options).toMatch(/<a[^>]*aria-label="Continue Noodle Bar"[^>]*href="\/receipts\/r%201"[^>]*>Continue<\/a>/);
+    expect(options).toMatch(/<button[^>]*aria-label="Delete Noodle Bar"[^>]*>Delete<\/button>/);
+    expect(second).toContain('aria-expanded="false"');
+    expect(second).toContain('inert=""');
+  });
+
+  it.each([
+    { name: "a draft", patch: {}, label: "Continue" },
+    { name: "someone still owing", patch: finalized(1, "9.00"), label: "View Details" },
+    { name: "all paid", patch: finalized(0, "0.00"), label: "View Details" },
+  ])("offers $label for $name", ({ patch, label }) => {
+    const html = render([summary(patch as Partial<ReceiptSummary>)]);
+    expect(html.match(/>(Continue|View Details)<\/a>/g)).toEqual([`>${label}</a>`]);
   });
 
   it("groups receipts into sections in order and hides empty ones", () => {
@@ -80,7 +96,7 @@ describe("BillList", () => {
       summary({ id: "paid", merchantName: "Paid Place", ...finalized(0, "0.00") }),
       summary({ id: "owed", merchantName: "Owed Grill", ...finalized(1, "9.00") }),
     ]);
-    expect(html).toMatch(/<button[^>]*aria-expanded="false"[^>]*>[\s\S]*Settled <span[^>]*>1<\/span><\/button>/);
+    expect(html).toMatch(/<h2[^>]*><button[^>]*aria-expanded="false"[^>]*><svg[^>]*><path[^>]*><\/path><\/svg>Settled <span[^>]*>1<\/span><\/button>/);
     expect(html).toContain("$9.00 left");
     expect(html).toContain("Owed Grill");
     expect(html).not.toContain("Paid Place");
@@ -89,7 +105,7 @@ describe("BillList", () => {
   it("shows Settled open with a plain heading when it is the only section", () => {
     const html = render([summary({ id: "paid", merchantName: "Paid Place", ...finalized(0, "0.00") })]);
     expect(html).toMatch(/<h2[^>]*>Settled <span[^>]*>1<\/span><\/h2>/);
-    expect(html).not.toContain('aria-controls');
+    expect(html).not.toMatch(/<h2[^>]*><button/);
     expect(html).toContain("Paid Place");
   });
 

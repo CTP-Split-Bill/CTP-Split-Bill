@@ -1,6 +1,25 @@
 @import "tailwindcss";
 
 /*
+ * Served by Fontshare: the fonts' license bars committing the files to a
+ * public repository. See docs/specs/components.md, "Fonts".
+ */
+@font-face {
+  font-family: "Clash Display";
+  src: url("https://cdn.fontshare.com/wf/DK2FOA46SRWJ5HXWWU5TK4N4CMHYD236/FPEAXZZSH5L2K5MTJFRIWD2MC32IJMN3/THOOS4VOCKT7H2XEB27NQDYM2NYS4AAR.woff2") format("woff2");
+  font-weight: 200 700;
+  font-style: normal;
+  font-display: swap;
+}
+@font-face {
+  font-family: "Satoshi";
+  src: url("https://cdn.fontshare.com/wf/NWBQYJIM7GCZ5XWD7D26ARB3VDY55ZRT/K63EV2KZIGKLE7RANQ2U42S6SVHU5RJ7/X6XYTKIVDUW7GZTZPZNN4EUM5KH54KHF.woff2") format("woff2");
+  font-weight: 300 900;
+  font-style: normal;
+  font-display: swap;
+}
+
+/*
  * Design tokens — see docs/specs/components.md, "Design tokens".
  * Components use only these semantic names (bg-surface, text-ink-muted,
  * border-line, rounded-card, …), never raw palette steps, so a theme change
@@ -30,7 +49,8 @@
 
   --radius-card: 0.75rem;
 
-  --font-sans: ui-sans-serif, system-ui, -apple-system, "Segoe UI", Roboto, sans-serif;
+  --font-sans: "Satoshi", ui-sans-serif, system-ui, -apple-system, "Segoe UI", Roboto, sans-serif;
+  --font-heading: "Clash Display", ui-sans-serif, system-ui, -apple-system, "Segoe UI", Roboto, sans-serif;
 }
 
 @media (prefers-color-scheme: dark) {
@@ -97,4 +117,6 @@
 
 @layer base {
   * { @apply border-border outline-ring/50; }
+  /* shadcn's CardTitle is a div, so it is named by its slot. */
+  h1, h2, h3, h4, h5, h6, [data-slot="card-title"] { @apply font-heading; }
 }

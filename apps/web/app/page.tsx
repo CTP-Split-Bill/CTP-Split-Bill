@@ -5,10 +5,12 @@ import { currentUserId } from "@project/auth";
 import { listReceiptSummaries } from "@project/domain";
 import { BillList } from "./BillList";
 import { EmptyState } from "@/app/components/EmptyState";
+import { HowItWorks } from "@/app/components/HowItWorks";
 import { LoadingState } from "@/app/components/LoadingState";
 import { Button } from "@/app/components/ui/button";
 import { deleteDialogCopy, LIST_HEADING_ID, receiptName, receiptSection, toBillRowProps } from "@/app/lib/format";
 import { LOGIN_PATH } from "@/app/lib/page-access";
+import logo from "./logo.svg";
 
 export const dynamic = "force-dynamic";
 
@@ -46,12 +48,18 @@ export default async function Home() {
   const userId = await currentUserId();
   if (!userId) {
     return (
-      <div className="space-y-4">
-        <h1 className="text-2xl font-bold">Split Bill</h1>
-        <p className="text-ink-muted">Scan a receipt, send everyone a link, and see who owes what.</p>
-        <Button asChild className="min-h-11">
-          <a href={LOGIN_PATH}>Sign in</a>
-        </Button>
+      <div className="space-y-10">
+        <div className="flex min-h-[45vh] flex-col items-center justify-center gap-6 text-center">
+          <img src={logo.src} alt="" width={112} height={112} />
+          <h1 className="text-5xl font-bold sm:text-6xl">Split <span className="text-brand">Bill</span></h1>
+          <p className="text-xl text-balance text-ink-muted sm:text-2xl">
+            Scan a receipt, send everyone a link, and see who owes what.
+          </p>
+          <Button asChild className="min-h-12 px-8 text-lg">
+            <a href={LOGIN_PATH}>Sign in</a>
+          </Button>
+        </div>
+        <HowItWorks />
       </div>
     );
   }

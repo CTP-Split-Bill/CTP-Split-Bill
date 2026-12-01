@@ -1,5 +1,6 @@
 // One receipt on the home list (docs/specs/components.md, "BillRow"). Not a
-// link and no menu: the list wraps it and adds the ⋯ beside it.
+// link and no controls: the list wraps it in a button, which is why everything
+// here is a span.
 export type BillRowProps = {
   name: string;
   untitled: boolean;
@@ -25,25 +26,25 @@ const STATE_DOT: Record<BillRowProps["state"], string> = {
 
 export function BillRow({ name, untitled, total, date, status, state, stepsDone }: BillRowProps) {
   return (
-    <div className="min-w-0 space-y-1">
-      <div className="flex items-baseline justify-between gap-3">
+    <span className="flex min-w-0 flex-col gap-1">
+      <span className="flex items-baseline justify-between gap-3">
         <span className={untitled ? "truncate font-medium text-ink-muted" : "truncate font-semibold text-ink"}>
           {name}
         </span>
         <span className="shrink-0 font-semibold whitespace-nowrap tabular-nums">{total}</span>
-      </div>
-      <p className="flex min-w-0 items-center gap-2 text-sm">
+      </span>
+      <span className="flex min-w-0 items-center gap-2 text-sm">
         <span aria-hidden className={`size-2 shrink-0 rounded-full ${STATE_DOT[state]}`} />
         <span className={`truncate font-medium ${STATE_INK[state]}`}>{status}</span>
         <span className="shrink-0 text-ink-muted">· {date}</span>
-      </p>
+      </span>
       {stepsDone !== null && (
-        <div aria-hidden className="flex gap-1 pt-1">
+        <span aria-hidden className="flex gap-1 pt-1">
           {[0, 1, 2, 3, 4].map((i) => (
             <span key={i} className={`h-1 flex-1 rounded-full ${i < stepsDone ? "bg-brand" : "bg-line"}`} />
           ))}
-        </div>
+        </span>
       )}
-    </div>
+    </span>
   );
 }
