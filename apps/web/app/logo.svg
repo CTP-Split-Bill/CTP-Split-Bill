@@ -1,10 +1,12 @@
-<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 512 512" width="512" height="512">
+<svg xmlns="http://www.w3.org/2000/svg" id="plain" viewBox="0 0 512 512" width="512" height="512">
   <title>Split Bill</title>
   <!-- Colors are token values from globals.css (docs/specs/components.md, "Logo"):
        light brand 0f766e, person-1 7dd3c0, person-2 fca58a, person-3 c4b5fd, person-4 f5d06b. -->
+  <!-- logo.svg#plain leaves out the marks; HomeLink.tsx draws and animates them. -->
+  <style>#plain:target .marks{display:none}</style>
   <rect width="512" height="512" rx="116" fill="#0f766e"/>
   <!-- The receipt, torn in two -->
-  <g transform="translate(0 4) rotate(6 256 250)">
+  <g transform="translate(256 250) rotate(6) scale(1.1) translate(-256 -250)">
     <g fill="#ffffff" stroke="#ffffff" stroke-width="10" stroke-linejoin="round">
       <path d="M148 98 164 82 188 106 212 82 236 106 260 82 280 100 212 400 148 400Z"/>
       <path d="M310 92 326 106 346 82 366 98 366 400 240 400Z"/>
@@ -23,5 +25,5 @@
       <circle cx="412" cy="290" r="40"/>
     </g>
   </g>
-  <path d="M120 190 94 148M84 222 42 196M420 200 454 162" fill="none" stroke="#f5d06b" stroke-width="24" stroke-linecap="round"/>
+  <path class="marks" d="M99 190 78 155M69 216 35 195M443 197 471 165" fill="none" stroke="#f5d06b" stroke-width="20" stroke-linecap="round"/>
 </svg>

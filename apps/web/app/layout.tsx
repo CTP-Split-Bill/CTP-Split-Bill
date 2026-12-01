@@ -8,6 +8,7 @@ import { Suspense } from "react";
 import { currentUserId, signOut } from "@project/auth";
 import { getCurrentUser } from "@project/domain";
 import { log } from "@project/log";
+import { HomeLink } from "./HomeLink";
 import { UserMenu } from "./components/UserMenu";
 import { Skeleton } from "./components/ui/skeleton";
 import { Toaster } from "./components/ui/sonner";
@@ -57,11 +58,7 @@ export default function RootLayout({ children }: { children: React.ReactNode }) 
       <body className="min-h-screen bg-canvas font-sans text-ink antialiased">
         <header className="border-b border-line bg-surface">
           <div className="flex items-center justify-between gap-4 px-4 py-2">
-            <a href="/" className="inline-flex min-h-11 items-center gap-2 font-heading text-lg font-semibold">
-              {/* Decorative: the name follows. An SVG gains nothing from next/image. */}
-              <img src={logo.src} alt="" width={36} height={36} />
-              <span>Split <span className="text-brand">Bill</span></span>
-            </a>
+            <HomeLink />
             <Suspense fallback={<Skeleton className="h-11 w-24" />}>
               <AccountSlot />
             </Suspense>

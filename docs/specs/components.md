@@ -147,6 +147,8 @@ font, with "Bill" in `text-brand`, so the image is decorative (`alt=""`).
 - The file holds token values as hex, because an SVG loaded as an image cannot
   read CSS variables; a change to those tokens changes the file too. It keeps
   the light theme's colors in both themes.
+- `logo.svg#plain` is the same drawing without its yellow marks, for the
+  header, which draws them itself so they can move.
 - It is imported, not served from `public/` or as an `icon.svg` route: imports
   are served under `/_next/static`, which middleware leaves open, so
   signed-out visitors and guests can load it.
@@ -200,6 +202,13 @@ header, `<main>` or toast host.
   account slot on the right, at the edges of the window at every width rather
   than of the content column. Both are at least 44px tall, and the bar fits a
   375px viewport with no horizontal scroll.
+- **The header logo's yellow marks** (`app/HomeLink.tsx`) are hidden at rest.
+  Hovering or keyboard-focusing the home link springs them up into the
+  position `logo.svg` gives them, and they drop away afterwards. Pressing the
+  link, by pointer or Enter, rocks each mark twice on its own: its ends swing
+  left and right while its center stays put. Touch shows them while pressed. The
+  press never delays navigation. With reduced motion requested
+  they appear and disappear without moving and do not shake.
 - **The account slot** is its own Suspense boundary, so a page never waits
   on it; while it loads it shows a `Skeleton` the size of the menu trigger.
   - Guest `/p/` and `/g/` pages omit the slot, even with a session, as
@@ -383,6 +392,8 @@ money and date values before they reach the presenter.
   trigger. Enter on "Sign out" signs out and lands on `/` with no menu.
 - Signed-out pass: `/` shows the header with the logo and app name and no
   menu, and the browser tab shows the logo.
+- Header logo pass: the yellow marks are absent at rest, spring up on hover
+  and on keyboard focus, each rock in place on press, and end where `logo.svg` draws them.
 
 ## Key ADRs
 
