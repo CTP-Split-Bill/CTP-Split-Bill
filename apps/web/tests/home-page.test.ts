@@ -15,6 +15,8 @@ vi.mock("next/navigation", () => ({ useRouter: () => ({ refresh() {} }) }));
 
 const { default: Home } = await import("../app/page");
 
+const STEP_COUNT = 4;
+
 beforeEach(() => {
   mocks.currentUserId.mockReset();
   mocks.listReceiptSummaries.mockReset();
@@ -41,8 +43,14 @@ describe("home page", () => {
     expect(stacked.match(/bg-person-\d/g)).toEqual(fills);
     // The card's own number, then one dot per step.
     expect(sliding.match(/bg-person-\d/g)).toEqual(["bg-person-1", ...fills]);
+    // The phone stack runs once and stops: three cards offer the next one, the
+    // last offers nothing, and no card sends the visitor back to step 1.
     expect(stacked.match(/Next step/g)).toHaveLength(3);
-    expect(stacked.match(/Start over/g)).toHaveLength(1);
+    expect(html).not.toContain("Start over");
+    // All four cards sit in one stacked cell, the first one current.
+    expect(stacked.match(/row-start-1/g)).toHaveLength(STEP_COUNT);
+    expect(stacked.match(/aria-current="step"/g)).toHaveLength(1);
+    expect(stacked.indexOf('aria-current="step"')).toBeLessThan(positions[0]);
     expect(sliding).toContain("translateX(0%)");
     expect(sliding).toContain("Step 1 of 4: Scan Your Receipt");
     expect(sliding).not.toContain("Invite Your Friends</span>");

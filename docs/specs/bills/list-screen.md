@@ -100,7 +100,11 @@ mis-tap.
     ("—" when there is none yet; it never wraps);
   - second line: the status, then the date ("Nov 16, 2026") after a "·";
   - for a draft, a five-segment step bar, filled up to `nextStep` (Scan
-    through Finalize), so progress reads at a glance. It is decorative
+    through Finalize), so progress reads at a glance. The segment for the step
+    in hand — the one straight after the filled ones — flashes slowly on every
+    in-progress receipt, so a draft reads as under way rather than stalled.
+    With reduced motion requested it holds still at part strength, so it still
+    reads apart from a finished segment. The bar is decorative
     (`aria-hidden`); the status says the same thing in words.
 - The status is coloured, with a matching dot, by whose move it is. The words
   carry the meaning; colour only speeds up scanning.
@@ -199,15 +203,43 @@ numbered steps, each a title and a detail:
   text. A row of dots under the track marks the current step and jumps to any
   step. The track is wider than the content column but never scrolls the page
   sideways. Each change is announced to screen readers.
-- Below 768px the four cards are stacked. Tapping one scrolls the next into
-  view and moves focus to it.
+- Below 768px the logo, the tagline and the Sign in link fill the first
+  screen on their own, and the steps are a stack the scroll takes the screen
+  over for. Its track is five viewports tall, so the stack pins to the top of
+  the window across four viewports of scrolling, one per step, and lets the
+  page go after the fourth card has been read. The track is wider than the
+  content column but never scrolls the page sideways.
+- The pinned screen holds the "How it works" heading over the stack, on the
+  page's own canvas. The four cards are the same box, in one place, the first
+  on top and each one over the next.
+- Scroll position is the only state the stack keeps: the step is which of the
+  four viewports of the track the window is in. Tapping a card scrolls to the
+  next step rather than setting it, so a tap and a scroll cannot disagree.
+- As the takeover lands, the stack expands into the screen from its centre
+  with the first card's number on it. Each card's instruction — its title and
+  its detail — then arrives left to right behind a soft-edged mask, as if it
+  were being written in, a moment after the card itself.
+- Scrolling on, or tapping the card, tears the card away and exposes the card
+  beneath. Each card tears its own way: the first down its centre, the second
+  across its middle, the third down its centre and then across its middle. A
+  cut parts the pieces it separates only once the cut before it has landed, and
+  the pieces then spread away from the card's centre, turning as they fade. The
+  torn edges are ragged, and both sides of a cut share one edge. The pieces are
+  decorative; the card beneath carries the step.
+- The stack runs once and stops. The first three cards read "Next step"; the
+  fourth offers nothing, and the visitor scrolls on past the steps. The steps
+  never advance on their own, and no card returns to step 1.
 - Each step has its own color, `--color-person-1` to `--color-person-4` in
   step order, on its number and its dot. The current dot is also larger and
   outlined in `--color-ink`, so color is not the only cue.
-- The last card reads "Start over" and returns to step 1; the rest read
-  "Next step". The steps never advance on their own.
-- Cards are buttons, so Enter and Space work as a click does. With reduced
-  motion requested, the card and the scroll move without animation.
+- On a wide screen the last card reads "Start over" and returns to step 1; the
+  rest read "Next step".
+- The current card is the only one a reader or the keyboard reaches: the cards
+  under the stack and a torn card's pieces are hidden and inert. The first
+  three are buttons, so Enter and Space work as a tap does, and focus follows
+  the page to the card a tap lands on. Each step is announced.
+- With reduced motion requested the card, the scroll and the stack's arrival
+  move without animation, and a card leaves without tearing.
 
 ## Examples
 
@@ -215,7 +247,7 @@ numbered steps, each a title and a detail:
 |---|---|---|
 | Draft, items not reviewed yet | In progress | Drill Sushi · $38.66 / *teal* Next: check items · Nov 16, 2026 / step bar 1 of 5 |
 | Draft, picking open, 2 of 3 guests done | In progress | Chili's · $1,080.00 / *amber* Picks open · 2 of 3 done · Nov 14, 2026 / step bar 3 of 5 |
-| Upload with nothing read yet | In progress | *Untitled receipt* · — / *teal* Next: check the scan · Nov 12, 2026 / empty step bar |
+| Upload with nothing read yet | In progress | *Untitled receipt* · — / *teal* Next: check the scan · Nov 12, 2026 / step bar with nothing filled, flashing on segment 1 |
 | Finalized, 2 bills unpaid totalling $48.20 | Waiting on payment | Taco Night · $96.40 / *amber* 2 still owe · $48.20 left · Nov 10, 2026 |
 | Finalized, every bill settled | Settled (collapsed) | Corner Cafe · $16.00 / *muted* All paid · Nov 2, 2026 |
 | Finalized, no bills | Settled (collapsed) | Lunch · $12.00 / *muted* Finalized · Oct 30, 2026 |
@@ -252,7 +284,9 @@ numbered steps, each a title and a detail:
   a finalized receipt with no one owing, one person owing and several owing.
 - Component tests render `BillRow` from literal props: name, total, date and
   status appear untouched, the status takes each state's colour, and the step
-  bar fills to `stepsDone` and is absent when it is null.
+  bar fills to `stepsDone`, flashes the segment at `stepsDone` (including when
+  none and all but one are done) with a still fallback under reduced motion,
+  and is absent when `stepsDone` is null.
 - bill-list.test.ts renders every card closed with inert options and no Edit
   button, and one open card with its link and Delete outside the card's own
   button, with their accessible names; the link's label for each kind of
@@ -279,8 +313,16 @@ numbered steps, each a title and a detail:
 - Open `/` signed out: the landing shows centered with a Sign in link, not
   an error; it fits at 375px with no horizontal scroll. At 1280px, clicking
   the card moves it right through steps 1 to 4 and back to 1, and a dot jumps
-  to its step. At 375px, tapping each card scrolls to the next. Repeat both
-  by keyboard.
+  to its step. Repeat by keyboard.
+- At 375px: the logo screen stands alone, and scrolling takes the screen over
+  with the steps. Card 1 expands in and its instruction writes itself left to
+  right; scrolling on tears card 1 away down its centre, card 2 across its
+  middle, and card 3 down its centre and then across its middle, each exposing
+  the card beneath; tapping a card does the same. After card 4 the page scrolls
+  on with no card reading "Start over". Scroll back up: the cards return in
+  order. Repeat by keyboard (Enter on cards 1 to 3, then Page Down), and again
+  with reduced motion requested — no tear, no write-in, and every step still
+  reachable.
 - Complete the phone pass in web.md at 375px for the heading, sections,
   rows (a long name truncates, the total doesn't wrap), an open card, dialog, toast
   and New receipt action.
@@ -313,6 +355,18 @@ numbered steps, each a title and a detail:
   presentational layer-2 component (components.md).
 - The landing steps render both layouts and CSS shows one, so the server
   markup is right at any width without measuring the screen.
+- The phone stack is driven by scroll position rather than by a step it keeps
+  of its own, because the two would drift: a tap that set the step would leave
+  the page scrolled to another one. A tap scrolls, and the scroll decides.
+- A torn card is drawn as one clipped copy of the whole card per piece — two
+  for a single cut, four for two — so each piece keeps the card's own corners
+  and the pieces tile it exactly at rest; the ragged profile of each cut is a
+  fixed sample pattern, not a random one, so the server and the browser draw
+  the same edges and the two sides of a cut match. Pieces exist only while a
+  card is tearing.
+- The tear is one animation per piece, driven from the component (as
+  `HomeLink` shakes the logo's marks), because a card's cuts are one staged
+  motion rather than a state change CSS can transition.
 - `unpaidCount` and `outstanding` are summary fields rather than a fetch when
   the dialog opens, so the dialog is ready immediately and needs no loading
   state.

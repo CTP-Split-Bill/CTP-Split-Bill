@@ -9,7 +9,8 @@ export type BillRowProps = {
   status: string;
   // Whose move it is; colours the status. The status text says it too.
   state: "your-move" | "waiting" | "done";
-  // A draft's finished steps out of five, or null once finalized.
+  // A draft's finished steps out of five, or null once finalized. It is also
+  // the position of the step in hand: the segment after the finished ones.
   stepsDone: number | null;
 };
 
@@ -23,6 +24,16 @@ const STATE_DOT: Record<BillRowProps["state"], string> = {
   waiting: "bg-warning",
   done: "bg-ink-muted",
 };
+
+// A draft's step bar, by where each segment sits against the step in hand:
+// done, in hand, or not started. The one in hand breathes, slowly, so a draft
+// reads as moving rather than stalled; still ink says the same thing when
+// motion is turned down.
+const SEGMENT = [
+  "bg-brand",
+  "bg-brand animate-pulse [animation-duration:2.3s] motion-reduce:animate-none motion-reduce:bg-brand/30",
+  "bg-line",
+];
 
 export function BillRow({ name, untitled, total, date, status, state, stepsDone }: BillRowProps) {
   return (
@@ -41,7 +52,7 @@ export function BillRow({ name, untitled, total, date, status, state, stepsDone 
       {stepsDone !== null && (
         <span aria-hidden className="flex gap-1 pt-1">
           {[0, 1, 2, 3, 4].map((i) => (
-            <span key={i} className={`h-1 flex-1 rounded-full ${i < stepsDone ? "bg-brand" : "bg-line"}`} />
+            <span key={i} className={`h-1 flex-1 rounded-full ${SEGMENT[Math.sign(i - stepsDone) + 1]}`} />
           ))}
         </span>
       )}
