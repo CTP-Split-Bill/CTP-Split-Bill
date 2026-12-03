@@ -66,10 +66,22 @@ describe("BillRow", () => {
     expect(row("done")).toContain('class="truncate font-medium text-ink-muted">S');
   });
 
-  it("fills the step bar up to the steps done, and draws none once finalized", () => {
-    const html = renderToStaticMarkup(h(BillRow, { name: "N", untitled: false, total: "—", date: "x", status: "S", state: "your-move", stepsDone: 2 }));
-    expect(count(html, "h-1 flex-1 rounded-full bg-brand")).toBe(2);
-    expect(count(html, "h-1 flex-1 rounded-full bg-line")).toBe(3);
+  it("fills the step bar up to the steps done, flashes the step in hand, and draws none once finalized", () => {
+    const bar = (stepsDone: number) => {
+      const html = renderToStaticMarkup(h(BillRow, { name: "N", untitled: false, total: "—", date: "x", status: "S", state: "your-move", stepsDone }));
+      return html.split("h-1 flex-1 rounded-full ").slice(1).map((segment) => {
+        if (segment.startsWith("bg-brand animate-pulse")) return "flashing";
+        return segment.startsWith("bg-brand") ? "done" : "waiting";
+      });
+    };
+    expect(bar(2)).toEqual(["done", "done", "flashing", "waiting", "waiting"]);
+    // Nothing done yet: the first step is the one in hand.
+    expect(bar(0)).toEqual(["flashing", "waiting", "waiting", "waiting", "waiting"]);
+    expect(bar(4)).toEqual(["done", "done", "done", "done", "flashing"]);
+    const flashing = renderToStaticMarkup(h(BillRow, { name: "N", untitled: false, total: "—", date: "x", status: "S", state: "your-move", stepsDone: 2 }));
+    expect(count(flashing, "animate-pulse")).toBe(1);
+    // Motion turned down leaves the step in hand still, and still distinct.
+    expect(flashing).toContain("motion-reduce:animate-none motion-reduce:bg-brand/40");
     const done = renderToStaticMarkup(h(BillRow, { name: "N", untitled: false, total: "—", date: "x", status: "S", state: "done", stepsDone: null }));
     expect(done).not.toContain("h-1 flex-1");
   });
