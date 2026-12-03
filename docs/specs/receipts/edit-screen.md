@@ -148,7 +148,7 @@ filling totals has to be quick, especially on a phone.
   and the reconfirm note also live in the bar. The bar does not repeat the
   totals check; whether things add up is shown once, in the totals panel.
 - **Save** stores the corrections without confirming. **Confirm items**
-  stores them and confirms them, which is what makes the People step
+  stores them and confirms them, which is what makes the Assign step
   available.
 - **Confirm items** is always enabled (except while saving or read-only).
   Pressing it checks first, without a request: the form must be valid, have
@@ -175,7 +175,7 @@ filling totals has to be quick, especially on a phone.
   authoritative).
 - After Save: a "Saved" toast, the form resets to the saved receipt, and the
   step bar refreshes. After Confirm: the browser goes to
-  `/receipts/<id>/participants`.
+  `/receipts/<id>/assign`.
 - While saving, both buttons are disabled and the active one reads
   "Saving…".
 - **409** (the receipt changed elsewhere, or picking was opened): "This
@@ -231,7 +231,7 @@ filling totals has to be quick, especially on a phone.
 | Subtotal 66.50, items 64.00 | "Items are $2.50 short of the subtotal" ✗ and "The items are $2.50 short. A line may be missing or typed too low…"; no Set button |
 | Subtotal 20.00, items Pad Thai 14, Tea 6, Tea 6 | "… $6.00 over …"; both Tea lines say "Same amount as the difference" |
 | Save fails with the network down, scrolled to the top of a long list | The message shows in the sticky bar and takes focus; the draft is kept |
-| Everything matches, press Confirm items | PUT items, PATCH with reviewConfirmed; lands on People |
+| Everything matches, press Confirm items | PUT items, PATCH with reviewConfirmed; lands on Assign |
 | Change only the restaurant name, press Save | One PATCH; "Saved" |
 | Save from a tab with an older revision | Conflict message with Reload; draft kept |
 | Qty 10, Line total 24 | "× $2.40 =" between the fields on phones, "10 × $2.40 each" under the line total from md up; items add 24.00 |
@@ -260,12 +260,12 @@ filling totals has to be quick, especially on a phone.
 - pnpm typecheck and pnpm build pass.
 - Drill (pnpm dev, signed in): on a receipt after a failed scan, type three
   items with Enter, fill Subtotal with Set subtotal to $…, fill Discount, Tax,
-  Tip and Total, Confirm; People opens. Back on Items, edit a line total and reload
+  Tip and Total, Confirm; Assign opens. Back on Items, edit a line total and reload
   without saving; the leave prompt shows. Edit it again and press the step
   bar's Back; the unsaved-changes toast shows, Discard leaves without
   saving, and Save and continue saves first. Save from a second, older tab;
   the conflict message shows. Then, on a receipt after a successful scan,
-  change nothing and press Confirm items; People opens.
+  change nothing and press Confirm items; Assign opens.
 - Phone pass at 375px from web.md (and 320px: no amount cut off in its field), and a keyboard-only pass through the
   fields, adding and removing rows, and Confirm.
 
@@ -316,7 +316,7 @@ filling totals has to be quick, especially on a phone.
 
 ## Out of scope
 
-- Assigning or splitting items (the Picks step), finalizing (the Finalize
+- Assigning or splitting items (the Assign step), finalizing (the Finalize
   step), and the payer and split mode.
 - Re-scanning, editing the photo, or showing the photo beside the form.
 - Item-level discounts are out of scope; the receipt-level discount is

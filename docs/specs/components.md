@@ -310,7 +310,7 @@ first line, the total right-aligned with tabular figures and never wrapping,
 the name truncated to one line; `status` then `date` on the second line in
 small text, joined by "·", with a dot before the status. `state` colours the
 dot and status (`brand`, `warning` or muted); the date stays muted. When
-`stepsDone` is a number, a five-segment step bar below fills that many
+`stepsDone` is a number, a four-segment step bar below fills that many
 segments in `brand` and flashes the next one slowly, as the step in hand; with
 reduced motion requested that segment holds still at part strength instead. `untitled` renders the name in muted ink.
 
@@ -322,7 +322,7 @@ reduced motion requested that segment holds still at part strength instead. `unt
 | `date` | `Receipt.createdAt`, an ISO string | format for display |
 | `status` | next step, picks progress or settlement | word it (bills/list-screen.md) |
 | `state` | whose move it is: `your-move`, `waiting` or `done` | decide it from the summary |
-| `stepsDone` | a draft's `nextStep` position, 0–4 | null once finalized |
+| `stepsDone` | a draft's `nextStep` position, 0–3 | null once finalized |
 
 `BillRow` is not a link and has no controls: the home list wraps it in the
 button that opens the bill's options, so it is built from spans. It does not decide which receipts exist
@@ -340,7 +340,7 @@ appear (the Picks screen, the guest pick page, the finalize screen). It takes
 
 | Prop | Default | Effect |
 |---|---|---|
-| `size` | `"sm"` | `sm` is 28px beside a name or on an item; `lg` is 48px in the Picks people bar |
+| `size` | `"sm"` | `sm` is 28px beside a name or on an item; `lg` is 48px in the Assign people bar |
 | `label` | none | given, the avatar is `role="img"` with that accessible name and a tooltip; absent, it is `aria-hidden` because the name beside it is the label |
 | `outlined` | false | a surface-colored ring, for avatars that overlap in a stack |
 

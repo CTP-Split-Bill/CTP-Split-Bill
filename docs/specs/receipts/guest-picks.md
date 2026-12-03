@@ -14,12 +14,15 @@ what to pay without an account or a second link.
 ## Where it lives
 
 - packages/db/prisma/schema.prisma: Participant.pickTokenHash,
-  Participant.picksSubmittedAt, Receipt.picksOpenedAt and the nullable unique
-  Receipt.groupTokenHash, added by
-  append-only migrations.
-- packages/domain/src/group-links.ts: owner group-link issue/revoke, public
-  group projection, claim validation and the claim transaction.
-- apps/web/app/api/receipts/[id]/group-link/route.ts: owner POST and DELETE.
+  Participant.picksSubmittedAt, Receipt.picksOpenedAt, the nullable unique
+  Receipt.groupTokenHash and the nullable Receipt.groupTokenCiphertext,
+  added by append-only migrations.
+- packages/domain/src/group-links.ts: owner group-link issue/revoke/read,
+  public group projection, claim validation and the claim transaction.
+- packages/domain/src/group-link-crypto.ts: the HKDF key and AES-256-GCM
+  seal and open for the stored group token (ADR-0021).
+- apps/web/app/api/receipts/[id]/group-link/route.ts: owner GET, POST and
+  DELETE.
 - apps/web/app/api/groups/[token]/route.ts and claim/route.ts: anonymous GET
   and POST claim, with no derived user identity.
 - apps/web/app/lib/page-access.ts: public `/g/` and `/p/` page-path exceptions.
@@ -123,13 +126,25 @@ what to pay without an account or a second link.
 - The owner issues or rotates a group link with
   `POST /api/receipts/[id]/group-link`. Each successful POST returns 200
   `{ url: "<origin>/g/<token>" }` with `Cache-Control: no-store`. The token is
-  32 CSPRNG bytes encoded as 43 base64url characters; only its SHA-256 hex
-  hash is stored in `receipts.group_token_hash`. Existing receipts have null.
-  The raw token is returned once and never stored or logged.
+  32 CSPRNG bytes encoded as 43 base64url characters. Its SHA-256 hex hash
+  is stored in `receipts.group_token_hash`, the only value anonymous routes
+  match on, and the token itself is stored encrypted in
+  `receipts.group_token_ciphertext` (ADR-0021): AES-256-GCM with a fresh
+  12-byte IV, the receipt id as additional data, and a key derived by
+  HKDF-SHA256 from `AUTH_SECRET` with info `split-bill/group-link/v1`,
+  stored as `v1.` and base64url of IV, ciphertext and tag. Both columns are
+  written in one update. The raw token is never stored unencrypted or
+  logged.
+- `GET /api/receipts/[id]/group-link` returns 200 `{ url }` with
+  `Cache-Control: no-store`, `url` being `<origin>/g/<token>` decrypted from
+  the stored value, or null when the receipt has no group link, its link
+  predates the ciphertext column, or the value doesn't decrypt (for example
+  after `AUTH_SECRET` changed). It writes nothing and logs no URL.
 - Owner POST and DELETE require identity and ownership, exclude deleted
   receipts, and work in every receipt state, including FINALIZED and PARSING.
   Foreign, unknown or deleted receipts return 404. DELETE returns empty 204,
-  clears the group hash, and is idempotent. Rotation and revocation invalidate
+  clears the group hash and ciphertext, and is idempotent. GET follows the
+  same owner rules. Rotation and revocation invalidate
   the old group token without changing personal links, picks, done state,
   picking mode or receipt revision.
 - `GET /api/groups/[token]` and `POST /api/groups/[token]/claim` are anonymous;
@@ -184,9 +199,9 @@ what to pay without an account or a second link.
   exclude contacts, owner identity, image/blob fields, extraction, token
   hashes and raw tokens from GET. Claim returns only its personal URL.
 - Owner receipt detail exposes `hasGroupLink` derived from the hash, never
-  the hash itself. The `/g/` path prefix is public for signed-out visitors;
-  `/groups`, `/group` and other protected page paths stay protected. The
-  `/g/[token]` page and sharing controls are separate UI work.
+  the hash, the ciphertext or the URL, so the board's polling read never
+  carries the link. The `/g/` path prefix is public for signed-out visitors;
+  `/groups`, `/group` and other protected page paths stay protected.
 
 ### Picking and editing
 
@@ -332,13 +347,17 @@ what to pay without an account or a second link.
   conflicts, removed items, revoked links and draft-to-finalized handoff.
 - pnpm test (group-links-route.test.ts) covers owner authentication and scope,
   issue/rotate/idempotent revoke in both draft modes and after finalize,
-  hash-only storage, the identical 404 family, read-only GET, exact draft and
+  the owner GET returning the issued URL (and null with no link, a legacy
+  hash-only link, or a value sealed under another key or for another
+  receipt), revoke clearing both columns, no plaintext token in the
+  database, the identical 404 family, read-only GET, exact draft and
   finalized projections, organizer exclusion/rejection, malformed claim input,
   foreign participants, repeated and parallel claims, revision preservation,
   privacy and all guest response headers. Existing personal-link issue,
   rotation, release and reclaim preserve picks/done and report claimed state.
 - Receipt detail tests cover hasGroupLink on both sides of issuance/revocation
-  and absence of groupTokenHash from every receiptDetail response. Page-access
+  and absence of groupTokenHash and groupTokenCiphertext from every
+  receiptDetail response. Page-access
   tests allow signed-out `/g/<token>` while protecting unrelated paths.
 - Migration verification applies the new SQL to existing receipt fixtures,
   confirms null defaults and preserved content, permits multiple null hashes,
@@ -408,10 +427,6 @@ deletes its line from this section.
 - **Guest visual verification remains pending.** The HTTP and automated
   markup/controller drills cover the guest flow; the 375px phone and
   keyboard-only browser passes still require visual verification.
-- **The group page and organizer sharing controls do not exist.** The group
-  API and public `/g/` path rule do not provide a working `/g/[token]` page.
-  Name confirmation, browser-local "Continue as" and sharing/claimed UI are
-  separate work; this feature's drill addresses the API directly.
 
 ## Constraints & decisions
 
@@ -429,7 +444,10 @@ deletes its line from this section.
   route family to audit. After finalize every holder sees every amount; ADR-0015
   accepts that because names and amounts are low-sensitivity and revocation
   ends it.
-- Only hashes are stored, so a database read does not leak working links.
+- Personal tokens are stored only as hashes, so a database read does not
+  leak working personal links. The group token is also stored encrypted, so
+  the organizer's screen can show it again without rotating it (ADR-0021);
+  it can claim only unclaimed names.
 - ADR-0017 adds the group token as a roster/claim credential; it never
   authorizes picks. A claim uses a state-independent receipt lock because
   lockReceiptForGuest requires Picking open and advances revision.
@@ -451,5 +469,5 @@ deletes its line from this section.
 - The app sending the link by SMS or email itself; the organizer sends it.
 - Guests marking their own bill paid; only the owner records payment.
 - Guests adding or editing items or other participants.
-- The `/g/[token]` page, confirmation, browser storage and organizer group
-  sharing controls; the group UI spec is not yet written.
+- The `/g/[token]` page (receipts/group-page.md) and the organizer's
+  sharing controls (bills/split-screen.md).

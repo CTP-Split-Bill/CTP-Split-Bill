@@ -58,9 +58,10 @@ Every feature template section is required. See ../../CONTRIBUTING.md.
 
 | Spec | Behavior |
 |---|---|
-| [participants](receipts/participants.md) | Roster with default Guest N names, optional E.164 phones and optional emails |
+| [participants](receipts/participants.md) | Roster with default Guest N names, optional E.164 phones and optional emails; one person can be added while picking is open |
 | [guest picks](receipts/guest-picks.md) | Per-participant guest links: item picks and done status before finalize, everyone's amounts after (ADR-0015) |
-| [picks screen](bills/split-screen.md) | Live picks board while picking is open; pause to assign or share any item, then reopen |
+| [assign screen](bills/split-screen.md) | Add people, share the group link as a QR code, watch picks arrive live; pause to assign or share any item, then reopen |
+| [group page](receipts/group-page.md) | A guest opens the group link, confirms their name and lands on their own pick page |
 | [totals check](receipts/totals-check.md) | Detail reports item/amount differences; mismatches still cannot finalize |
 | [finalize screen](receipts/finalize-screen.md) | Final per-person amounts, the totals check, and pausing picking to finalize |
 
