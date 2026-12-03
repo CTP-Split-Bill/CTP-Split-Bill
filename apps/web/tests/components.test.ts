@@ -81,7 +81,7 @@ describe("BillRow", () => {
     const flashing = renderToStaticMarkup(h(BillRow, { name: "N", untitled: false, total: "—", date: "x", status: "S", state: "your-move", stepsDone: 2 }));
     expect(count(flashing, "animate-pulse")).toBe(1);
     // Motion turned down leaves the step in hand still, and still distinct.
-    expect(flashing).toContain("motion-reduce:animate-none motion-reduce:bg-brand/40");
+    expect(flashing).toContain("motion-reduce:animate-none motion-reduce:bg-brand/30");
     const done = renderToStaticMarkup(h(BillRow, { name: "N", untitled: false, total: "—", date: "x", status: "S", state: "done", stepsDone: null }));
     expect(done).not.toContain("h-1 flex-1");
   });
