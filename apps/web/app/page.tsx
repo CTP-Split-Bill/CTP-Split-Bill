@@ -49,7 +49,9 @@ export default async function Home() {
   if (!userId) {
     return (
       <div className="space-y-10">
-        <div className="flex min-h-[45vh] flex-col items-center justify-center gap-6 text-center">
+        {/* A phone shows the logo alone, so How it works arrives on the scroll
+            that follows (bills/list-screen.md, "Landing steps"). */}
+        <div className="flex min-h-[calc(100svh-9rem)] flex-col items-center justify-center gap-6 text-center md:min-h-[45vh]">
           <img src={logo.src} alt="" width={112} height={112} />
           <h1 className="text-5xl font-bold sm:text-6xl">Split <span className="text-brand">Bill</span></h1>
           <p className="text-xl text-balance text-ink-muted sm:text-2xl">

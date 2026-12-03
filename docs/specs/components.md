@@ -305,7 +305,8 @@ the name truncated to one line; `status` then `date` on the second line in
 small text, joined by "·", with a dot before the status. `state` colours the
 dot and status (`brand`, `warning` or muted); the date stays muted. When
 `stepsDone` is a number, a five-segment step bar below fills that many
-segments in `brand`. `untitled` renders the name in muted ink.
+segments in `brand` and flashes the next one slowly, as the step in hand; with
+reduced motion requested that segment holds still at part strength instead. `untitled` renders the name in muted ink.
 
 | Prop | Source | Caller's job |
 |---|---|---|
