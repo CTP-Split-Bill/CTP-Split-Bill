@@ -71,7 +71,7 @@ since adding a person can't undo anyone's picks.
 
 - `POST /api/receipts/[id]/participants` takes
   `{ displayName?, phone?, email? }` with the owner ritual and no
-  expectedRevision (ADR-0020). Name, phone and email follow the same rules
+  expectedRevision (ADR-0021). Name, phone and email follow the same rules
   as the PUT; an empty phone or email is stored as none.
 - It works while Editing and while picking is open. Under the receipt row
   lock it appends the person at the end of the roster (joinedAt now), and
@@ -125,7 +125,7 @@ since adding a person can't undo anyone's picks.
 - Participants stay receipt-local with no account link (ADR-0014).
 - The organizer is a participant (ADR-0018), so their share is never
   forgotten and screens can tell them from guests.
-- Adding is the one roster change allowed while picking is open (ADR-0020):
+- Adding is the one roster change allowed while picking is open (ADR-0021):
   it can't rename, reorder or remove anyone, so it can't strand a guest's
   picks. It takes no expectedRevision because guest picks advance the
   revision constantly.

@@ -1,7 +1,7 @@
 "use client";
 // The group link on the Assign step: a QR code and share actions, so the
 // whole table can claim names from one link (ADR-0017). The URL is read back
-// from the server, never rotated just to show it again (ADR-0021).
+// from the server, never rotated just to show it again (ADR-0022).
 // Spec: docs/specs/bills/split-screen.md, "Share card".
 import { EllipsisIcon } from "lucide-react";
 import QRCode from "qrcode";

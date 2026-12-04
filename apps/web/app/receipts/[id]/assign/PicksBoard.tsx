@@ -228,7 +228,7 @@ export function PicksBoard({ initial }: { initial: BoardReceipt }) {
     }
   }
 
-  // ---- Adding people (ADR-0020): saved at once, in either mode ----
+  // ---- Adding people (ADR-0021): saved at once, in either mode ----
   async function addPerson(fields: { name: string; phone: string; email: string }): Promise<string | null> {
     setError(null);
     let res: Response;

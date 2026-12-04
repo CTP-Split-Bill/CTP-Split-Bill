@@ -177,7 +177,7 @@ step's state from receipt detail; no progress is stored.
 - Placeholder step pages let the bar, the guard and the redirects work end
   to end before every screen exists; each screen's PR replaces its
   placeholder.
-- People and Picks are one step (ADR-0020): adding someone, sending them a
+- People and Picks are one step (ADR-0021): adding someone, sending them a
   link and seeing what they picked happen on one screen, and adding works
   while picking is open. Its segment is `assign`, matching its label; the
   old `participants` and `picks` segments redirect so earlier links still
@@ -193,6 +193,6 @@ step's state from receipt detail; no progress is stored.
   and the finalize screen spec when it is written).
 - The picking/editing switch's API and data: receipts/guest-picks.md and
   bills/allocations.md, as updated for ADR-0017. The organizer row:
-  receipts/participants.md, as updated for ADR-0018 and ADR-0020.
+  receipts/participants.md, as updated for ADR-0018 and ADR-0021.
 - Navigation for finalized receipts beyond read-only steps, such as a bill
   detail page.

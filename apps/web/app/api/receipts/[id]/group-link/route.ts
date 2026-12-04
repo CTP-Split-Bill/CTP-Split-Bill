@@ -1,4 +1,4 @@
-// GET /api/receipts/[id]/group-link -- The owner's current group URL, or null (ADR-0021)
+// GET /api/receipts/[id]/group-link -- The owner's current group URL, or null (ADR-0022)
 // POST /api/receipts/[id]/group-link -- Generate or rotate group token; return URL
 // DELETE /api/receipts/[id]/group-link -- Revoke group token
 import { currentUserId } from "@project/auth";

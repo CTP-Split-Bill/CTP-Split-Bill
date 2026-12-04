@@ -1,5 +1,5 @@
 // POST /api/receipts/:id/participants (docs/specs/receipts/participants.md,
-// "Adding one person"; ADR-0020) against PGlite, with only auth and cache mocked.
+// "Adding one person"; ADR-0021) against PGlite, with only auth and cache mocked.
 import { beforeAll, beforeEach, describe, expect, it, vi } from "vitest";
 import { prisma } from "@project/db";
 

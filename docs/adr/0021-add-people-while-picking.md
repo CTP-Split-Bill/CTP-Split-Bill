@@ -1,4 +1,4 @@
-# ADR-0020: The organizer can add people while picking is open, and People joins Picks
+# ADR-0021: The organizer can add people while picking is open, and People joins Picks
 
 ## Status
 

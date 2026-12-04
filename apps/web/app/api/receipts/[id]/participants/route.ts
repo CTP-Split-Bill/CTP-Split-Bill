@@ -1,5 +1,5 @@
 // PUT /api/receipts/:id/participants - Save the draft roster's names and contacts, preserving retained participant IDs.
-// POST /api/receipts/:id/participants - Add one person, in either picking mode (ADR-0020).
+// POST /api/receipts/:id/participants - Add one person, in either picking mode (ADR-0021).
 import { currentUserId } from "@project/auth";
 import { revalidatePath } from "next/cache";
 import {

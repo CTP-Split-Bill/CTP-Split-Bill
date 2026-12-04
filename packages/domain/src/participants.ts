@@ -178,7 +178,7 @@ export async function replaceReceiptParticipants(
   });
 }
 
-// One person appended to the roster (ADR-0020). Same field rules as the PUT.
+// One person appended to the roster (ADR-0021). Same field rules as the PUT.
 export const AddParticipant = z
   .object({
     displayName: z.string().max(200).optional(),
@@ -202,7 +202,7 @@ const MAX_PARTICIPANTS = 50;
 
 // Appends one person in either picking mode, with no expected revision: an
 // append renames, reorders and removes no one and touches no item, pick or
-// done state, so it can't undo a guest's picks or an owner's fix (ADR-0020).
+// done state, so it can't undo a guest's picks or an owner's fix (ADR-0021).
 export async function addReceiptParticipant(userId: string, receiptId: string, input: AddParticipantInput) {
   await requireReceiptUser(userId);
   const scope = receiptScope(userId, receiptId);

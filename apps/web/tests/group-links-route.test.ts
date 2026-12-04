@@ -167,7 +167,7 @@ describe("owner group-link management", () => {
   });
 });
 
-describe("owner group-link redisplay (ADR-0021)", () => {
+describe("owner group-link redisplay (ADR-0022)", () => {
   const show = (id: string) => owner.GET(request(`/api/receipts/${id}/group-link`), receiptParams(id));
   const shown = async (id: string) => {
     const res = await show(id);

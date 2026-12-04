@@ -17,7 +17,7 @@ async function setGroupLink(userId: string, receiptId: string, token: string | n
   await requireReceiptUser(userId);
   // A single owner-scoped UPDATE holds the receipt row lock through commit,
   // including after finalize. Claims wait and recheck this hash under that lock.
-  // The hash and the sealed token change together (ADR-0021).
+  // The hash and the sealed token change together (ADR-0022).
   const updated = await prisma.receipt.updateMany({
     where: receiptScope(userId, receiptId),
     data: {

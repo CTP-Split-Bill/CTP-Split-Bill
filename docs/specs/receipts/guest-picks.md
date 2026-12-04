@@ -20,7 +20,7 @@ what to pay without an account or a second link.
 - packages/domain/src/group-links.ts: owner group-link issue/revoke/read,
   public group projection, claim validation and the claim transaction.
 - packages/domain/src/group-link-crypto.ts: the HKDF key and AES-256-GCM
-  seal and open for the stored group token (ADR-0021).
+  seal and open for the stored group token (ADR-0022).
 - apps/web/app/api/receipts/[id]/group-link/route.ts: owner GET, POST and
   DELETE.
 - apps/web/app/api/groups/[token]/route.ts and claim/route.ts: anonymous GET
@@ -129,7 +129,7 @@ what to pay without an account or a second link.
   32 CSPRNG bytes encoded as 43 base64url characters. Its SHA-256 hex hash
   is stored in `receipts.group_token_hash`, the only value anonymous routes
   match on, and the token itself is stored encrypted in
-  `receipts.group_token_ciphertext` (ADR-0021): AES-256-GCM with a fresh
+  `receipts.group_token_ciphertext` (ADR-0022): AES-256-GCM with a fresh
   12-byte IV, the receipt id as additional data, and a key derived by
   HKDF-SHA256 from `AUTH_SECRET` with info `split-bill/group-link/v1`,
   stored as `v1.` and base64url of IV, ciphertext and tag. Both columns are
@@ -446,7 +446,7 @@ deletes its line from this section.
   ends it.
 - Personal tokens are stored only as hashes, so a database read does not
   leak working personal links. The group token is also stored encrypted, so
-  the organizer's screen can show it again without rotating it (ADR-0021);
+  the organizer's screen can show it again without rotating it (ADR-0022);
   it can claim only unclaimed names.
 - ADR-0017 adds the group token as a roster/claim credential; it never
   authorizes picks. A claim uses a state-independent receipt lock because

@@ -1,5 +1,5 @@
 // Seals the group token so the owner's screen can show the same link again
-// (ADR-0021). Lookup never uses this: anonymous routes match the hash.
+// (ADR-0022). Lookup never uses this: anonymous routes match the hash.
 // AES-256-GCM, a fresh 12-byte IV per token, the receipt id as additional
 // data, and a key derived by HKDF-SHA256 from AUTH_SECRET.
 import { createCipheriv, createDecipheriv, hkdfSync, randomBytes } from "node:crypto";

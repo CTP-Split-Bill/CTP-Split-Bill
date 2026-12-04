@@ -159,7 +159,7 @@ export function removePerson(draft: Draft, personId: string): Draft {
   };
 }
 
-// After an add (ADR-0020): the draft keeps every unsaved change when the add
+// After an add (ADR-0021): the draft keeps every unsaved change when the add
 // was the only thing that landed, i.e. its revision is the next one; anyone new
 // joins the end of the draft's roster. Null means something else changed too,
 // and the board asks for a reload.

@@ -8,7 +8,7 @@ type: feature
 This is where the bill gets split, on one screen: the Assign step. The
 organizer adds the people at the table, shows everyone a QR code or shares
 one link, and each guest claims their name and picks (receipts/group-page.md).
-Someone who turns up late is added without stopping anyone (ADR-0020).
+Someone who turns up late is added without stopping anyone (ADR-0021).
 While guests pick, the
 organizer watches one board: who took each item, what nobody has claimed,
 who is finished, and what each person owes so far. The organizer picks their
@@ -117,7 +117,7 @@ saves without a guest's pick undoing the fix (ADR-0017).
   `normalizeEmail`; an invalid value shows the API's message under its
   field and blocks Add.
 - **Add** sends `POST .../participants` right away, in both modes, with no
-  Save (ADR-0020). While it is in flight the sheet's fields and Add are
+  Save (ADR-0021). While it is in flight the sheet's fields and Add are
   disabled. On success the sheet closes, the new person's avatar appears
   last and is selected, and a toast says "Added Priya".
 - On failure the sheet stays open with what was typed and shows the API's
@@ -177,7 +177,7 @@ saves without a guest's pick undoing the fix (ADR-0017).
     unavailable, a read-only field shows the URL selected.
   - **New link** in the card's menu confirms ("People who haven't picked
     their name yet will need the new link"), then rotates it.
-- When the GET returns null for a receipt that has a group link (ADR-0021),
+- When the GET returns null for a receipt that has a group link (ADR-0022),
   the card says "This link can't be shown again" with **Make a new link**,
   which rotates.
 - While editing, the card adds "Picking is paused. People can claim their
@@ -466,7 +466,7 @@ created through the app, where the organizer is Demo User.
   never pauses or opens picking on its own.
 - Readiness doesn't gate anything; finalize's coverage rule is the only
   gate (receipts/guest-picks.md).
-- People and picks share one screen (ADR-0020): the avatar bar is already
+- People and picks share one screen (ADR-0021): the avatar bar is already
   the roster, and adding a late arrival, sharing the link and watching them
   pick happen in one place. Contact details live in each person's sheet,
   not on the bar, because most people now join through the group link and
@@ -475,7 +475,7 @@ created through the app, where the organizer is Demo User.
   person has an id before any assignment names them, and the save plan only
   ever renames or removes.
 - The group link is shown from storage rather than rotated on each visit
-  (ADR-0021), so the QR code on screen is always the one already shared.
+  (ADR-0022), so the QR code on screen is always the one already shared.
   Receipt detail doesn't carry it, so the 5-second poll never repeats it.
 - The QR code is drawn on the client by `qrcode` rather than by a
   third-party image service, so the link never leaves the browser.

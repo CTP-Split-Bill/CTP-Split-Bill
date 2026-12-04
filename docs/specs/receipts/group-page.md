@@ -142,7 +142,7 @@ back, and after the receipt is finalized the link shows what everyone owes.
 
 ## Out of scope
 
-- Guests adding themselves to the roster (ADR-0020 keeps that with the
+- Guests adding themselves to the roster (ADR-0021 keeps that with the
   organizer).
 - Picking, done and the personal page (receipts/guest-picks.md).
 - Issuing, rotating and showing the group link (bills/split-screen.md and

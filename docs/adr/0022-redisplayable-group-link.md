@@ -1,4 +1,4 @@
-# ADR-0021: The group link is stored encrypted so the organizer can show it again
+# ADR-0022: The group link is stored encrypted so the organizer can show it again
 
 ## Status
 
@@ -8,7 +8,7 @@ group token is returned once and never stored). Personal links
 
 ## Context
 
-The Assign step (ADR-0020) shows the group link as a QR code and a share
+The Assign step (ADR-0021) shows the group link as a QR code and a share
 action beside the board, for as long as the receipt is a draft. ADR-0017
 stores only the group token's hash, so the URL exists only in the response
 that issued it. After a reload the screen could show the QR code again only
