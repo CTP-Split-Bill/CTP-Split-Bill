@@ -20,21 +20,36 @@ function contentText(content: unknown): string {
   return "";
 }
 
-function extractJsonObject(text: string): unknown {
+export function extractJsonObject(text: string): unknown {
   const cleaned = text.trim().replace(/^```(?:json)?\s*|\s*```$/g, "");
   try {
     return JSON.parse(cleaned);
   } catch {
-    // Allow brief surrounding prose while extracting exactly one balanced
-    // top-level object. Domain parsing remains responsible for its contents.
+    // Allow brief surrounding prose; look for a balanced object below.
   }
-  const start = cleaned.indexOf("{");
-  if (start < 0) throw new Error("Vision API output did not contain a JSON object");
+  let sawBrace = false;
+  for (let start = cleaned.indexOf("{"); start >= 0; start = cleaned.indexOf("{", start + 1)) {
+    sawBrace = true;
+    const end = balancedObjectEnd(cleaned, start);
+    if (end < 0) continue;
+    try {
+      return JSON.parse(cleaned.slice(start, end + 1));
+    } catch {
+      // Not JSON (e.g. "{as requested}"); try the next "{".
+    }
+  }
+  throw new Error(sawBrace
+    ? "Vision API output did not contain a valid JSON object"
+    : "Vision API output did not contain a JSON object");
+}
+
+// Index of the "}" that closes the object opened at `start`, or -1.
+function balancedObjectEnd(text: string, start: number): number {
   let depth = 0;
   let quoted = false;
   let escaped = false;
-  for (let i = start; i < cleaned.length; i++) {
-    const char = cleaned[i];
+  for (let i = start; i < text.length; i++) {
+    const char = text[i];
     if (quoted) {
       if (escaped) escaped = false;
       else if (char === "\\") escaped = true;
@@ -43,12 +58,9 @@ function extractJsonObject(text: string): unknown {
     }
     if (char === '"') quoted = true;
     else if (char === "{") depth++;
-    else if (char === "}" && --depth === 0) {
-      try { return JSON.parse(cleaned.slice(start, i + 1)); }
-      catch { throw new Error("Vision API output contained invalid JSON"); }
-    }
+    else if (char === "}" && --depth === 0) return i;
   }
-  throw new Error("Vision API output contained incomplete JSON");
+  return -1;
 }
 
 export async function requestReceiptVisionRaw(data: Uint8Array, contentType: string): Promise<string> {

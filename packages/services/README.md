@@ -33,12 +33,6 @@ All exports come from `src/index.ts`:
 | `safeBlobName(entityId, filename)` | Creates a safe, namespaced blob name from a user-supplied filename |
 | `MAX_ATTACHMENT_BYTES` | 5 MB — the attachment size cap |
 
-### Local receipt OCR (`src/ocr.ts`)
-
-`recognizeReceipt(data)` returns English text using Tesseract.js 7.0.0 in a
-bounded child process. Run `pnpm ocr:setup` before using it. No requests download
-models or send images to an external provider. See
-[the OCR runbook](../../docs/runbooks/receipt-ocr.md) for setup and deployment.
 
 ### Receipt vision parsing (`src/vision.ts`)
 
@@ -46,7 +40,7 @@ models or send images to an external provider. See
 OpenAI-compatible endpoint configured by `CLASSROOM_AI_URL` and
 `CLASSROOM_AI_KEY`, using model `vision`. It runs server-side; the key must not
 be exposed to browser code. The parse route validates the transcription and
-uses local OCR when the API fails or returns no usable item lines.
+reports a safe parsing error if the API fails or returns no usable item lines. The organizer can then enter the receipt manually.
 
 ### Notify (`src/notify.ts`)
 

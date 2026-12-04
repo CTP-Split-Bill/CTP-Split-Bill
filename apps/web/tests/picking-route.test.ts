@@ -6,7 +6,7 @@ import { prisma } from "@project/db";
 
 const identity = vi.hoisted(() => ({ userId: "switch-owner" }));
 const cache = vi.hoisted(() => ({ revalidatePath: vi.fn() }));
-const storage = vi.hoisted(() => ({ downloadAttachment: vi.fn(), recognizeReceipt: vi.fn() }));
+const storage = vi.hoisted(() => ({ downloadAttachment: vi.fn(), parseReceiptWithVision: vi.fn() }));
 vi.mock("@project/auth", () => ({ currentUserId: async () => identity.userId }));
 vi.mock("next/cache", () => cache);
 vi.mock("@project/services", () => storage);
@@ -117,8 +117,11 @@ beforeEach(async () => {
   identity.userId = "switch-owner";
   cache.revalidatePath.mockReset();
   storage.downloadAttachment.mockReset().mockResolvedValue({ data: Uint8Array.from([1]), contentType: "image/png" });
-  storage.recognizeReceipt.mockReset()
-    .mockResolvedValue("Merchant: Corner Cafe\n1 x Soup @ 10.00 10.00\nSubtotal 10.00\nTax 0.00\nTotal 10.00");
+  storage.parseReceiptWithVision.mockReset().mockResolvedValue({
+    merchantName: "Corner Cafe", address: null, purchasedAt: null,
+    subtotal: "10.00", tax: "0.00", tip: null, total: "10.00",
+    items: [{ name: "Soup", quantity: "1", unitPrice: "10.00", totalPrice: "10.00" }],
+  });
   d = await draft();
 });
 

@@ -40,6 +40,7 @@ const cases = [
     items: [
       ["Crunchwrap Supreme", "4.99"], ["Fiesta Potatoes", "4.78"], ["Cheesy Rollup", "2.00"],
       ["Cinnamon Twists", "1.00"], ["Chzy Bean Rice Bur", "1.00"], ["Lg Blast Freeze", "2.99"],
+      ["Hot Sauce", "0.00"],
     ],
   },
   {

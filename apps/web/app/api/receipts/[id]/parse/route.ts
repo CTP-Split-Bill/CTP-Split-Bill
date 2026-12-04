@@ -2,10 +2,10 @@ import { currentUserId } from "@project/auth";
 import { revalidatePath } from "next/cache";
 import { log } from "@project/log";
 import {
-  ApiError, apiError, extractReceiptText, invalidInput, ParseReceipt, parseReceiptExtraction, requireReceiptUser, toApiError,
+  ApiError, apiError, invalidInput, ParseReceipt, parseReceiptExtraction, requireReceiptUser, toApiError,
   startReceiptParsing, completeReceiptParsing, failReceiptParsing,
 } from "@project/domain";
-import { downloadAttachment, recognizeReceipt, parseReceiptWithVision } from "@project/services";
+import { downloadAttachment, parseReceiptWithVision } from "@project/services";
 
 export const dynamic = "force-dynamic";
 export const runtime = "nodejs";
@@ -44,22 +44,14 @@ export async function POST(req: Request, { params }: { params: Promise<{ id: str
         throw new ApiError("INTERNAL", "Image storage is unavailable; try again later", 503);
       });
       if (!image) throw new ApiError("NOT_FOUND", "Receipt image not found", 404);
-      let input: unknown;
-      let source: "text" | "structured";
-      try {
-        input = parseReceiptExtraction(await parseReceiptWithVision(image.data, image.contentType));
-        source = "structured";
-      } catch (error) {
-        log.warn({ receiptId: id, parser: "vision", ...safeVisionFailure(error) }, "vision receipt parsing failed; trying OCR fallback");
-        try {
-          input = await recognizeReceipt(image.data);
-          source = "text";
-        } catch (fallbackError) {
-          log.warn({ receiptId: id, parser: "ocr", errorName: fallbackError instanceof Error ? fallbackError.name : "UnknownError" }, "receipt OCR fallback failed");
+      
+      const extraction = await parseReceiptWithVision(image.data, image.contentType).catch((error) => {
+        log.warn({ receiptId: id, parser: "vision", ...safeVisionFailure(error) }, "vision receipt parsing failed.");
           throw new ApiError("INTERNAL", "Receipt parsing is unavailable; try again later", 503);
-        }
-      }
-      receipt = await completeReceiptParsing(me, id, attempt.revision, input, source);
+        });
+
+      const input = parseReceiptExtraction(extraction);
+      receipt = await completeReceiptParsing(me, id, attempt.revision, input);
     } catch (error) {
       // Failure recording is guarded too: an expired attempt cannot touch a retry.
       await failReceiptParsing(me, id, attempt.revision).catch(() => {

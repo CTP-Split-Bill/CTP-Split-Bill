@@ -33,7 +33,10 @@ export const receiptModelAnswers = [
     expected: {
       merchantName: "Deli", address: null, purchasedAt: null,
       subtotal: "18.00", tax: "1.44", tip: null, total: "19.44",
-      items: [{ name: "Sandwich", quantity: "1", unitPrice: null, totalPrice: "18.00" }],
+      items: [
+        { name: "Sandwich", quantity: "1", unitPrice: null, totalPrice: "18.00" },
+        { name: "No onions", quantity: null, unitPrice: null, totalPrice: "0.00" },
+      ],
     },
   },
   {

@@ -408,8 +408,16 @@ describe("POST /api/picks/:token/done", () => {
     await setMode(d.receipt.id, false);
     await prisma.receipt.update({ where: { id: d.receipt.id }, data: { parseStatus: "PARSING" } });
     const { revision } = await receiptRow(d.receipt.id);
-    await completeReceiptParsing("picks-owner", d.receipt.id, revision,
-      "Merchant: Corner Cafe\n1 x Soup @ 10.00 10.00\nSubtotal 10.00\nTax 0.00\nTotal 10.00");
+    await completeReceiptParsing("picks-owner", d.receipt.id, revision, {
+  merchantName: "Corner Cafe",
+  address: null,
+  purchasedAt: null,
+  subtotal: "10.00",
+  tax: "0.00",
+  tip: null,
+  total: "10.00",
+  items: [{ name: "Soup", quantity: "1", unitPrice: "10.00", totalPrice: "10.00" }],
+});
     expect((await participantRow(d.sam.id)).picksSubmittedAt).toBeNull();
   });
 });
