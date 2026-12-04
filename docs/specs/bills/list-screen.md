@@ -56,7 +56,7 @@ mis-tap.
   | `settled` | null for drafts and for finalized receipts with no bills; otherwise true exactly when `unpaidCount` is 0 |
   | `unpaidCount` | null exactly when `settled` is null; otherwise the number of bills not settled |
   | `outstanding` | null exactly when `settled` is null; otherwise the decimal-string sum of `amountOwed` over the unsettled bills (`"0.00"` when none) |
-  | `nextStep` | for a draft, the step `/receipts/[id]` lands on (`landingStep`): `scan`, `items`, `participants`, `picks` or `finalize`; null when finalized |
+  | `nextStep` | for a draft, the step `/receipts/[id]` lands on (`landingStep`): `scan`, `items`, `assign` or `finalize`; null when finalized |
   | `picks` | for a draft where picking is open or anyone has said they're done: `{ open, done, total }`; otherwise null |
 
 - Settlement uses the shared rule used by `presentBill`: manually paid
@@ -101,7 +101,7 @@ mis-tap.
     truncated to one line) and the total, right-aligned with tabular figures
     ("—" when there is none yet; it never wraps);
   - second line: the status, then the date ("Nov 16, 2026") after a "·";
-  - for a draft, a five-segment step bar, filled up to `nextStep` (Scan
+  - for a draft, a four-segment step bar, filled up to `nextStep` (Scan
     through Finalize), so progress reads at a glance. The segment for the step
     in hand — the one straight after the filled ones — flashes slowly on every
     in-progress receipt, so a draft reads as under way rather than stalled.
@@ -123,9 +123,9 @@ mis-tap.
   | Draft, picking open | Picks open · 2 of 3 done |
   | Draft, `nextStep` scan | Next: check the scan |
   | Draft, `nextStep` items | Next: check items |
-  | Draft, `nextStep` participants | Next: add people |
-  | Draft, `nextStep` picks, nobody done | Next: assign items |
-  | Draft, `nextStep` picks, some done | Next: assign items · 2 of 3 done |
+  | Draft, `nextStep` assign, `participantCount` 1 or less | Next: add people |
+  | Draft, `nextStep` assign, nobody done | Next: assign items |
+  | Draft, `nextStep` assign, some done | Next: assign items · 2 of 3 done |
   | Draft, `nextStep` finalize | Next: finalize |
   | Waiting on payment | 2 still owe · $48.20 left ("1 still owes") |
   | Settled, all bills settled | All paid |
@@ -281,8 +281,8 @@ numbered steps, each a title and a detail:
 
 | Receipt | Section | Row |
 |---|---|---|
-| Draft, items not reviewed yet | In progress | Drill Sushi · $38.66 / *teal* Next: check items · Nov 16, 2026 / step bar 1 of 5 |
-| Draft, picking open, 2 of 3 guests done | In progress | Chili's · $1,080.00 / *amber* Picks open · 2 of 3 done · Nov 14, 2026 / step bar 3 of 5 |
+| Draft, items not reviewed yet | In progress | Drill Sushi · $38.66 / *teal* Next: check items · Nov 16, 2026 / step bar 1 of 4 |
+| Draft, picking open, 2 of 3 guests done | In progress | Chili's · $1,080.00 / *amber* Picks open · 2 of 3 done · Nov 14, 2026 / step bar 2 of 4 |
 | Upload with nothing read yet | In progress | *Untitled receipt* · — / *teal* Next: check the scan · Nov 12, 2026 / step bar with nothing filled, flashing on segment 1 |
 | Finalized, 2 bills unpaid totalling $48.20 | Waiting on payment | Taco Night · $96.40 / *amber* 2 still owe · $48.20 left · Nov 10, 2026 |
 | Finalized, every bill settled | Settled (collapsed) | Corner Cafe · $16.00 / *muted* All paid · Nov 2, 2026 |

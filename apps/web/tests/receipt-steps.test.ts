@@ -36,20 +36,20 @@ describe("step table", () => {
   it("scan in progress: only Scan is available", () => {
     for (const parseStatus of ["NOT_STARTED", "PARSING"]) {
       expect(states(receipt({ parseStatus, reviewedAt: null }))).toEqual({
-        scan: "current", items: "locked", participants: "locked", picks: "locked", finalize: "locked",
+        scan: "current", items: "locked", assign: "locked", finalize: "locked",
       });
     }
   });
 
   it("scan succeeded, not reviewed: Scan done, Items current", () => {
     expect(states(receipt({ reviewedAt: null }))).toEqual({
-      scan: "done", items: "current", participants: "locked", picks: "locked", finalize: "locked",
+      scan: "done", items: "current", assign: "locked", finalize: "locked",
     });
   });
 
   it("scan failed, not reviewed: Scan stays current and Items opens for entering by hand", () => {
     expect(states(receipt({ parseStatus: "FAILED", reviewedAt: null }))).toEqual({
-      scan: "current", items: "current", participants: "locked", picks: "locked", finalize: "locked",
+      scan: "current", items: "current", assign: "locked", finalize: "locked",
     });
   });
 
@@ -59,58 +59,67 @@ describe("step table", () => {
     expect(s.items).toBe("done");
   });
 
-  it("reviewed with only the organizer: People current, Picks locked with a reason", () => {
+  it("reviewed with only the organizer: Assign current, Finalize locked asking for someone", () => {
     const steps = receiptSteps(receipt({ participants: [{ id: ORG }] }));
-    expect(steps.map((s) => s.state)).toEqual(["done", "done", "current", "locked", "locked"]);
+    expect(steps.map((s) => s.state)).toEqual(["done", "done", "current", "locked"]);
     expect(steps[3].lockedReason).toBe("Add someone besides you");
   });
 
+  it("EVEN with only the organizer is still not done: nobody to split with", () => {
+    expect(states(receipt({ splitMode: "EVEN", participants: [{ id: ORG }] })).assign).toBe("current");
+  });
+
+  it("someone added but an item unassigned: Finalize asks for every item", () => {
+    const steps = receiptSteps(receipt({ splitMode: "ITEMIZED", items: [item("maya"), item()] }));
+    expect(steps[3].lockedReason).toBe("Assign every item");
+  });
+
   it("a receipt with no organizer row counts every participant", () => {
-    expect(states(receipt({ organizerParticipantId: null, participants: [{ id: "maya" }] })).participants).toBe("done");
+    expect(states(receipt({ organizerParticipantId: null, participants: [{ id: "maya" }] })).assign).toBe("done");
   });
 
   it("gives each locked step its reason", () => {
     expect(receiptSteps(receipt({ parseStatus: "PARSING", reviewedAt: null })).map((s) => s.lockedReason)).toEqual([
-      null, "Wait for the scan to finish", "Review the items first", "Add someone besides you", "Assign every item",
+      null, "Wait for the scan to finish", "Review the items first", "Assign every item",
     ]);
   });
 
   it("finalized: every step is done", () => {
     expect(Object.values(states(receipt({ status: "FINALIZED", splitMode: "ITEMIZED" })))).toEqual(
-      ["done", "done", "done", "done", "done"],
+      ["done", "done", "done", "done"],
     );
   });
 });
 
-describe("picks coverage by split mode", () => {
+describe("assign coverage by split mode", () => {
   it("EVEN needs no assignments", () => {
     const s = states(receipt());
-    expect(s.picks).toBe("done");
+    expect(s.assign).toBe("done");
     expect(s.finalize).toBe("current");
   });
 
   it("ITEMIZED needs an assignee on every item", () => {
-    expect(states(receipt({ splitMode: "ITEMIZED", items: [item("maya"), item()] })).picks).toBe("current");
-    expect(states(receipt({ splitMode: "ITEMIZED", items: [item("maya"), item("maya")] })).picks).toBe("done");
+    expect(states(receipt({ splitMode: "ITEMIZED", items: [item("maya"), item()] })).assign).toBe("current");
+    expect(states(receipt({ splitMode: "ITEMIZED", items: [item("maya"), item("maya")] })).assign).toBe("done");
   });
 
   it("SHARED_ITEMS needs an assignee or at least two sharers per item", () => {
     const mode = { splitMode: "SHARED_ITEMS" };
-    expect(states(receipt({ ...mode, items: [item("maya"), item(null, ["maya"])] })).picks).toBe("current");
-    expect(states(receipt({ ...mode, items: [item("maya"), item(null, ["maya", ORG])] })).picks).toBe("done");
+    expect(states(receipt({ ...mode, items: [item("maya"), item(null, ["maya"])] })).assign).toBe("current");
+    expect(states(receipt({ ...mode, items: [item("maya"), item(null, ["maya", ORG])] })).assign).toBe("done");
   });
 
   it("an unknown split mode never counts as covered", () => {
-    expect(states(receipt({ splitMode: "OTHER" })).picks).toBe("current");
+    expect(states(receipt({ splitMode: "OTHER" })).assign).toBe("current");
   });
 });
 
 describe("invalidation", () => {
-  it("replacing items (reviewedAt cleared) shows Items, Picks and Finalize as not done", () => {
+  it("replacing items (reviewedAt cleared) shows Items, Assign and Finalize as not done", () => {
     const before = states(receipt());
-    expect([before.items, before.picks]).toEqual(["done", "done"]);
+    expect([before.items, before.assign]).toEqual(["done", "done"]);
     expect(states(receipt({ reviewedAt: null }))).toEqual({
-      scan: "done", items: "current", participants: "locked", picks: "locked", finalize: "locked",
+      scan: "done", items: "current", assign: "locked", finalize: "locked",
     });
   });
 });
@@ -119,7 +128,7 @@ describe("redirect targets", () => {
   it("a locked step goes to the furthest available one", () => {
     expect(furthestAvailableStep(receiptSteps(receipt({ parseStatus: "PARSING", reviewedAt: null })))).toBe("scan");
     expect(furthestAvailableStep(receiptSteps(receipt({ reviewedAt: null })))).toBe("items");
-    expect(furthestAvailableStep(receiptSteps(receipt({ participants: [{ id: ORG }] })))).toBe("participants");
+    expect(furthestAvailableStep(receiptSteps(receipt({ participants: [{ id: ORG }] })))).toBe("assign");
   });
 
   it("/receipts/[id] lands on the first step still to do, or Finalize", () => {

@@ -11,14 +11,16 @@ vi.mock("@project/auth", () => ({ currentUserId: async () => identity.userId }))
 vi.mock("next/cache", () => ({ revalidatePath: () => {} }));
 vi.mock("next/navigation", () => ({ useRouter: () => ({ push() {}, replace() {}, refresh() {} }) }));
 
-const form = await import("../app/receipts/[id]/picks/picks-form");
-const { PicksBoard } = await import("../app/receipts/[id]/picks/PicksBoard");
+const form = await import("../app/receipts/[id]/assign/picks-form");
+const { PicksBoard } = await import("../app/receipts/[id]/assign/PicksBoard");
+const { ShareCard, groupLinkFrom } = await import("../app/receipts/[id]/assign/ShareCard");
 const { getReceipt, previewReceipt } = await import("@project/domain");
 const { PATCH } = await import("../app/api/receipts/[id]/route");
 const { PUT: PUT_ASSIGNMENTS } = await import("../app/api/receipts/[id]/assignments/route");
 const { PUT: PUT_SHARED } = await import("../app/api/receipts/[id]/shared-allocations/route");
+const { PUT: PUT_PARTICIPANTS } = await import("../app/api/receipts/[id]/participants/route");
 
-type BoardReceipt = import("../app/receipts/[id]/picks/picks-form").BoardReceipt;
+type BoardReceipt = import("../app/receipts/[id]/assign/picks-form").BoardReceipt;
 
 // The seed receipt's shape: Salmon roll 16, Miso soup 4, Edamame 10;
 // 30.00 + 2.66 + 6.00 = 38.66.
@@ -28,6 +30,8 @@ function board(overrides: Partial<BoardReceipt> = {}): BoardReceipt {
     revision: 3,
     finalized: false,
     pickingOpen: true,
+    merchantName: "Joe's",
+    hasGroupLink: false,
     splitMode: "ITEMIZED",
     subtotal: "30",
     discount: null,
@@ -36,9 +40,9 @@ function board(overrides: Partial<BoardReceipt> = {}): BoardReceipt {
     total: "38.66",
     organizerId: "me",
     people: [
-      { id: "me", name: "Demo User", joinedAt: "2026-01-01T00:00:00.000Z", hasPickLink: false, done: false },
-      { id: "sam", name: "Sam", joinedAt: "2026-01-01T00:00:01.000Z", hasPickLink: true, done: false },
-      { id: "maya", name: "Maya", joinedAt: "2026-01-01T00:00:02.000Z", hasPickLink: false, done: false },
+      { id: "me", name: "Demo User", phone: null, email: null, joinedAt: "2026-01-01T00:00:00.000Z", hasPickLink: false, done: false },
+      { id: "sam", name: "Sam", phone: "+12125550101", email: null, joinedAt: "2026-01-01T00:00:01.000Z", hasPickLink: true, done: false },
+      { id: "maya", name: "Maya", phone: null, email: "maya@example.com", joinedAt: "2026-01-01T00:00:02.000Z", hasPickLink: false, done: false },
     ],
     items: [
       { id: "salmon", name: "Salmon roll", totalPrice: "16", people: [] },
@@ -342,6 +346,130 @@ describe("static renders", () => {
     expect(html).not.toContain("aria-pressed");
     expect(html).not.toContain("Continue to Finalize");
     expect(html).toContain("$27.06");
+    expect(html).not.toContain('id="share-card"');
+    expect(html).not.toContain('aria-label="Add person"');
+  });
+});
+
+describe("people on the board", () => {
+  const paused = () => board({ pickingOpen: false });
+
+  it("edits rename on the board and save as one roster PUT, sent last", () => {
+    const saved = withPeople(paused(), { salmon: ["sam"] });
+    let draft = form.editPerson(form.draftFrom(saved), { id: "maya", name: "Maya R", phone: "", email: "maya@example.com" });
+    draft = form.togglePerson(saved, draft, "miso", "maya");
+    expect(form.boardView(form.applyDraft(saved, draft)).people.map((p) => p.name)).toContain("Maya R");
+    expect(form.nextSaveStep(saved, draft)?.kind).toBe("assignments");
+    const afterAssign = withPeople({ ...saved, revision: 4 }, { salmon: ["sam"], miso: ["maya"] });
+    const step = form.nextSaveStep(afterAssign, draft);
+    expect(step).toEqual({
+      kind: "roster",
+      body: {
+        expectedRevision: 4,
+        participants: [
+          { id: "me", displayName: "Demo User", phone: "", email: "" },
+          { id: "sam", displayName: "Sam", phone: "+12125550101", email: "" },
+          { id: "maya", displayName: "Maya R", phone: "", email: "maya@example.com" },
+        ],
+      },
+    });
+    expect(form.saveStepPath("r1", step!)).toEqual({ path: "/api/receipts/r1/participants", method: "PUT" });
+  });
+
+  it("removing someone drops them from every item, unassigns first, then saves the roster", () => {
+    const saved = withPeople(paused(), { salmon: ["sam"], miso: ["maya"] });
+    const draft = form.removePerson(form.draftFrom(saved), "maya");
+    expect(draft.people.miso).toEqual([]);
+    expect(draft.roster.map((r) => r.id)).toEqual(["me", "sam"]);
+    expect(form.nextSaveStep(saved, draft)?.kind).toBe("assignments");
+    const unassigned = withPeople({ ...saved, revision: 4 }, { salmon: ["sam"] });
+    expect(form.nextSaveStep(unassigned, draft)?.kind).toBe("roster");
+  });
+
+  it("sends nothing when a roster edit is undone or only differs as the API would store it", () => {
+    const saved = paused();
+    const draft = form.draftFrom(saved);
+    expect(form.nextSaveStep(saved, draft)).toBeNull();
+    const retyped = form.editPerson(draft, { id: "sam", name: " Sam ", phone: "(212) 555-0101", email: "" });
+    expect(form.nextSaveStep(saved, retyped)).toBeNull();
+    expect(form.isDirty(saved, retyped)).toBe(false);
+  });
+
+  it("an EVEN draft with a rename sends only the roster", () => {
+    const saved = paused();
+    const draft = form.editPerson({ ...form.draftFrom(saved), split: "EVEN" }, { id: "sam", name: "Samuel", phone: "", email: "" });
+    expect(form.nextSaveStep({ ...saved, splitMode: "EVEN" }, draft)?.kind).toBe("roster");
+  });
+});
+
+describe("adding while editing", () => {
+  const before = board({ pickingOpen: false });
+  const priya = { id: "priya", name: "Priya", phone: null, email: null, joinedAt: "2026-01-01T00:00:03.000Z", hasPickLink: false, done: false };
+
+  it("moves the draft onto the add's revision, keeping unsaved picks and appending the new person", () => {
+    const draft = form.togglePerson(before, form.draftFrom(before), "salmon", "sam");
+    const after = { ...before, revision: before.revision + 1, people: [...before.people, priya] };
+    const moved = form.draftAfterAdd(before, draft, after)!;
+    expect(moved.people.salmon).toEqual(["sam"]);
+    expect(moved.roster.map((r) => r.id)).toEqual(["me", "sam", "maya", "priya"]);
+    expect(form.nextSaveStep(after, moved)?.kind).toBe("assignments");
+    expect(form.nextSaveStep(after, moved)?.body.expectedRevision).toBe(4);
+  });
+
+  it("refuses when anything else changed in between, so the board shows the conflict", () => {
+    const draft = form.draftFrom(before);
+    const skipped = { ...before, revision: before.revision + 2, people: [...before.people, priya] };
+    expect(form.draftAfterAdd(before, draft, skipped)).toBeNull();
+  });
+});
+
+describe("share card", () => {
+  const card = (link: import("../app/receipts/[id]/assign/ShareCard").GroupLink, editing = false) =>
+    renderToStaticMarkup(h(ShareCard, { receiptId: "r1", merchantName: "Joe's", editing, link, onLink() {} }));
+
+  it("reads the stored link: shown, none, or one that can't be shown again", () => {
+    expect(groupLinkFrom(true, "http://x/g/a")).toEqual({ state: "shown", url: "http://x/g/a" });
+    expect(groupLinkFrom(false, null)).toEqual({ state: "none" });
+    expect(groupLinkFrom(true, null)).toEqual({ state: "hidden" });
+  });
+
+  it("with no link, offers Make a link", () => {
+    const html = card({ state: "none" });
+    expect(html).toContain("Let everyone pick their own items");
+    expect(html).toMatch(/<button[^>]*>Make a link<\/button>/);
+  });
+
+  it("while loading, disables the button", () => {
+    expect(card({ state: "loading" })).toMatch(/<button[^>]*disabled=""[^>]*>Make a link<\/button>/);
+  });
+
+  it("with a link, shows the QR code, Share link, Copy and a New link menu", () => {
+    const html = card({ state: "shown", url: "http://x/g/a" });
+    expect(html).toContain('aria-label="QR code for the group link"');
+    expect(html).toContain(">Share link<");
+    expect(html).toContain(">Copy<");
+    expect(html).toContain('aria-label="Group link options"');
+    expect(html).not.toContain("Make a link");
+  });
+
+  it("with a link it can't show, says it still works and offers a new one", () => {
+    const html = card({ state: "hidden" });
+    expect(html).toContain("This link can&#x27;t be shown again");
+    expect(html).toContain("Make a new link");
+  });
+
+  it("while editing, says people can claim now and pick once picking opens", () => {
+    expect(card({ state: "none" }, true)).toContain("Picking is paused.");
+    expect(card({ state: "none" }, false)).not.toContain("Picking is paused.");
+  });
+});
+
+describe("continue to finalize", () => {
+  it("is not offered with only the organizer, even when the amounts add up", () => {
+    const alone = board({ pickingOpen: false, splitMode: "EVEN", people: board().people.slice(0, 1) });
+    expect(renderToStaticMarkup(h(PicksBoard, { initial: alone }))).not.toContain("Continue to Finalize");
+    const pair = board({ pickingOpen: false, splitMode: "EVEN", people: board().people.slice(0, 2) });
+    expect(renderToStaticMarkup(h(PicksBoard, { initial: pair }))).toContain("Continue to Finalize");
   });
 });
 
@@ -377,7 +505,8 @@ async function boardFromDb() {
 
 async function run(step: NonNullable<ReturnType<typeof form.nextSaveStep>>) {
   const { path, method } = form.saveStepPath(receiptId, step);
-  const handler = step.kind === "mode" ? PATCH : step.kind === "shared" ? PUT_SHARED : PUT_ASSIGNMENTS;
+  const handler =
+    step.kind === "mode" ? PATCH : step.kind === "shared" ? PUT_SHARED : step.kind === "roster" ? PUT_PARTICIPANTS : PUT_ASSIGNMENTS;
   const res = await handler(new Request(`http://test${path}`, {
     method, headers: { "content-type": "application/json" }, body: JSON.stringify(step.body),
   }), { params: Promise.resolve({ id: receiptId }) });
@@ -385,14 +514,20 @@ async function run(step: NonNullable<ReturnType<typeof form.nextSaveStep>>) {
   return form.toBoardReceipt(await res.json());
 }
 
-async function saveDraft(draft: import("../app/receipts/[id]/picks/picks-form").Draft) {
+type Draft = import("../app/receipts/[id]/assign/picks-form").Draft;
+
+// A draft without roster edits keeps the roster as saved.
+async function saveDraft(partial: Omit<Draft, "roster"> & { roster?: Draft["roster"] }) {
   let saved = await boardFromDb();
+  const draft: Draft = { roster: form.draftFrom(saved).roster, ...partial };
   let sent = 0;
+  const kinds: string[] = [];
   for (let step = form.nextSaveStep(saved, draft); step; step = form.nextSaveStep(saved, draft)) {
+    kinds.push(step.kind);
     saved = await run(step);
-    expect(++sent).toBeLessThanOrEqual(3);
+    expect(++sent).toBeLessThanOrEqual(4);
   }
-  return saved;
+  return Object.assign(saved, { kinds });
 }
 
 // Deterministic generated drafts: every item gets 1-3 of the people.
@@ -413,7 +548,7 @@ describe("against the routes", () => {
 
   it.each([1, 2, 3, 4, 5, 6, 7, 8])("saves generated draft %i and the board's amounts equal preview", async (seed) => {
     const initial = await boardFromDb();
-    const draft = { split: "BY_ITEM" as const, people: generated(seed) };
+    const draft = { split: "BY_ITEM" as const, people: generated(seed), roster: form.draftFrom(initial).roster };
     const saved = await saveDraft(draft);
     expect(form.isDirty(saved, draft)).toBe(false);
     expect(Object.fromEntries(saved.items.map((i) => [i.id, i.people]))).toEqual(
@@ -437,5 +572,25 @@ describe("against the routes", () => {
     expect(form.boardView(even).people.map((p) => p.amount)).toEqual(
       preview.allocations.map((a) => form.dollars(BigInt(a.amountOwed.replace(".", "")))),
     );
+  });
+
+  it("removes someone who had items: assignments first, then the roster", async () => {
+    await saveDraft({ split: "BY_ITEM", people: Object.fromEntries(items.map((i, k) => [i.id, [people[k % 3]]])) });
+    const before = await boardFromDb();
+    const draft = form.removePerson(form.draftFrom(before), people[2]);
+    const saved = await saveDraft(draft);
+    expect(saved.kinds).toEqual(["assignments", "roster"]);
+    expect(saved.people.map((p) => p.id)).toEqual([people[0], people[1]]);
+    expect(saved.items.flatMap((i) => i.people)).not.toContain(people[2]);
+    expect(form.isDirty(saved, draft)).toBe(false);
+  });
+
+  it("renames and sets contact details through the roster PUT", async () => {
+    const before = await boardFromDb();
+    const draft = form.editPerson(form.draftFrom(before), { id: people[1], name: "Maya", phone: "(212) 555-0101", email: "" });
+    const saved = await saveDraft(draft);
+    expect(saved.kinds).toEqual(["roster"]);
+    const maya = saved.people.find((p) => p.id === people[1])!;
+    expect([maya.name, maya.phone]).toEqual(["Maya", "+12125550101"]);
   });
 });

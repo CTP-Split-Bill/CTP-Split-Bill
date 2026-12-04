@@ -199,7 +199,7 @@ describe("receipt DELETE", () => {
       expect((await response.json()).error.code).toBe("NOT_FOUND");
     }
     expect(storage.downloadAttachment).not.toHaveBeenCalled();
-    for (const step of ["scan", "items", "participants", "picks", "finalize"] as const) {
+    for (const step of ["scan", "items", "assign", "finalize"] as const) {
       await expect(loadStep(receiptId, step)).rejects.toThrow("NEXT_NOT_FOUND");
     }
   });

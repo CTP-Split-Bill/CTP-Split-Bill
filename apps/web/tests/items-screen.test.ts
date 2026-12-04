@@ -10,7 +10,7 @@ vi.mock("next/navigation", () => ({ useRouter: () => ({ push() {}, replace() {},
 const form = await import("../app/receipts/[id]/items/receipt-form");
 const { CheckMark, ItemsEditor } = await import("../app/receipts/[id]/items/ItemsEditor");
 const { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } = await import("../app/components/ui/table");
-const { LEAVE_MESSAGE, installLeaveGuard } = await import("../app/receipts/[id]/participants/leave-guard");
+const { LEAVE_MESSAGE, installLeaveGuard } = await import("../app/lib/leave-guard");
 
 const { MESSAGES } = form;
 type ReceiptForm = import("../app/receipts/[id]/items/receipt-form").ReceiptForm;

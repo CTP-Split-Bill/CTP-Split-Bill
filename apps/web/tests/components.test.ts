@@ -74,10 +74,10 @@ describe("BillRow", () => {
         return segment.startsWith("bg-brand") ? "done" : "waiting";
       });
     };
-    expect(bar(2)).toEqual(["done", "done", "flashing", "waiting", "waiting"]);
+    expect(bar(2)).toEqual(["done", "done", "flashing", "waiting"]);
     // Nothing done yet: the first step is the one in hand.
-    expect(bar(0)).toEqual(["flashing", "waiting", "waiting", "waiting", "waiting"]);
-    expect(bar(4)).toEqual(["done", "done", "done", "done", "flashing"]);
+    expect(bar(0)).toEqual(["flashing", "waiting", "waiting", "waiting"]);
+    expect(bar(3)).toEqual(["done", "done", "done", "flashing"]);
     const flashing = renderToStaticMarkup(h(BillRow, { name: "N", untitled: false, total: "—", date: "x", status: "S", state: "your-move", stepsDone: 2 }));
     expect(count(flashing, "animate-pulse")).toBe(1);
     // Motion turned down leaves the step in hand still, and still distinct.

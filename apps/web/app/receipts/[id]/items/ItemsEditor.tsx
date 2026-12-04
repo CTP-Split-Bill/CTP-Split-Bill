@@ -13,7 +13,7 @@ import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from ".
 import { cn } from "../../../lib/cn";
 import { installLinkGuard } from "../../../lib/link-guard";
 import { loginPath } from "../../../lib/page-access";
-import { installLeaveGuard } from "../participants/leave-guard";
+import { installLeaveGuard } from "../../../lib/leave-guard";
 import {
   type EditorReceipt,
   type FormRow,
@@ -250,7 +250,7 @@ export function ItemsEditor({ initial }: { initial: EditorReceipt }) {
       }
       if (confirm) {
         // The step bar refreshes itself when the step changes (StepBar.tsx).
-        router.push(`${base}/participants`);
+        router.push(`${base}/assign`);
         return true;
       }
       setSaved(current);

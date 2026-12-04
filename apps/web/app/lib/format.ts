@@ -23,15 +23,14 @@ export function receiptName(receipt: Pick<ReceiptSummary, "merchantName" | "titl
 const NEXT_STEP: Record<NonNullable<ReceiptSummary["nextStep"]>, string> = {
   scan: "Next: check the scan",
   items: "Next: check items",
-  participants: "Next: add people",
-  picks: "Next: assign items",
+  assign: "Next: assign items",
   finalize: "Next: finalize",
 };
 
 // The step bar's order (packages/domain/src/steps.ts). Repeated rather than
 // imported because this module reaches the client bundle and the domain
 // package's runtime does not belong there.
-const STEP_ORDER = ["scan", "items", "participants", "picks", "finalize"] as const;
+const STEP_ORDER = ["scan", "items", "assign", "finalize"] as const;
 
 export function receiptStatus(receipt: ReceiptSummary): string {
   if (receipt.status === "FINALIZED") {
@@ -42,8 +41,10 @@ export function receiptStatus(receipt: ReceiptSummary): string {
   }
   const { picks, nextStep } = receipt;
   if (picks?.open) return `Picks open · ${picks.done} of ${picks.total} done`;
+  // Assign with nobody but the organizer on it is still about adding people.
+  if (nextStep === "assign" && receipt.participantCount <= 1) return "Next: add people";
   const next = NEXT_STEP[nextStep ?? "scan"];
-  return nextStep === "picks" && picks && picks.done > 0 ? `${next} · ${picks.done} of ${picks.total} done` : next;
+  return nextStep === "assign" && picks && picks.done > 0 ? `${next} · ${picks.done} of ${picks.total} done` : next;
 }
 
 export type SectionKey = "progress" | "owed" | "settled";

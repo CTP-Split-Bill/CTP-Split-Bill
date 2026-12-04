@@ -9,7 +9,7 @@ export type BillRowProps = {
   status: string;
   // Whose move it is; colours the status. The status text says it too.
   state: "your-move" | "waiting" | "done";
-  // A draft's finished steps out of five, or null once finalized. It is also
+  // A draft's finished steps out of four, or null once finalized. It is also
   // the position of the step in hand: the segment after the finished ones.
   stepsDone: number | null;
 };
@@ -51,7 +51,7 @@ export function BillRow({ name, untitled, total, date, status, state, stepsDone 
       </span>
       {stepsDone !== null && (
         <span aria-hidden className="flex gap-1 pt-1">
-          {[0, 1, 2, 3, 4].map((i) => (
+          {[0, 1, 2, 3].map((i) => (
             <span key={i} className={`h-1 flex-1 rounded-full ${SEGMENT[Math.sign(i - stepsDone) + 1]}`} />
           ))}
         </span>

@@ -61,9 +61,11 @@ detailed behavior; this page distinguishes implemented operations from scaffolds
 | POST | /api/receipts/[id]/restore | Restore an owned deleted receipt; 200 existing ReceiptSummary; live owned receipt 409 | receipts/delete.md |
 | PUT | /api/receipts/[id]/items | ReplaceItems with expectedRevision; full replacement clears assignments/sharing/review | receipts/items.md |
 | PUT | /api/receipts/[id]/participants | ReplaceParticipants with expectedRevision and participants: [{id?, displayName?, phone?, email?}]; receipt detail | receipts/participants.md |
+| POST | /api/receipts/[id]/participants | AddParticipant `{displayName?, phone?, email?}`, no expectedRevision, works while picking is open; 201 receipt detail | receipts/participants.md |
 | POST | /api/receipts/[id]/participants/[participantId]/pick-link | Issue or rotate a participant's pick link; `{ url }`, shown once | receipts/guest-picks.md |
 | DELETE | /api/receipts/[id]/participants/[participantId]/pick-link | Revoke a participant's pick link; idempotent | receipts/guest-picks.md |
-| POST | /api/receipts/[id]/group-link | Issue or rotate the owned group token; 200 `{ url }`, shown once | receipts/guest-picks.md |
+| GET | /api/receipts/[id]/group-link | The owned group link, decrypted; 200 `{ url }` or `{ url: null }` | receipts/guest-picks.md |
+| POST | /api/receipts/[id]/group-link | Issue or rotate the owned group token; 200 `{ url }`, also readable later through GET | receipts/guest-picks.md |
 | DELETE | /api/receipts/[id]/group-link | Revoke the owned group token; idempotent, empty 204 | receipts/guest-picks.md |
 | GET | /api/groups/[token] | Anonymous claim roster on a draft; holder-independent split once finalized | receipts/guest-picks.md |
 | POST | /api/groups/[token]/claim | `{ participantId }`; 200 personal `{ url }` once; claimed or finalized 409 | receipts/guest-picks.md |

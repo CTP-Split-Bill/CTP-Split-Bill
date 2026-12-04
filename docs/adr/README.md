@@ -27,5 +27,6 @@ that supersedes the old one.
 | 0017 | [Group link with claimed names, and an owner switch between picking and editing](0017-group-pick-link.md) | Accepted |
 | 0018 | [The organizer on the roster, polling for picks, and one URL per receipt step](0018-organizer-row-polling-and-receipt-steps.md) | Accepted |
 | 0019 | [Owners can restore their soft-deleted receipts](0019-owner-receipt-restoration.md) | Accepted |
-| 0020 | [Receipt photos may be sent to the configured vision API for parsing](0020-external-vision-receipt-processing.md) | Proposed | 
-
+| 0020 | [Receipt photos may be sent to the configured vision API for parsing](0020-external-vision-receipt-processing.md) | Proposed |
+| 0021 | [The organizer can add people while picking is open, and People joins Picks](0021-add-people-while-picking.md) | Proposed |
+| 0022 | [The group link is stored encrypted so the organizer can show it again](0022-redisplayable-group-link.md) | Proposed |

@@ -1,11 +1,15 @@
 ---
 type: feature
 ---
-# The organizer watches picks arrive, then fixes who had what before finalizing
+# The organizer adds who is splitting, shares one link, watches picks arrive, and fixes who had what
 
 ## Why
 
-This is where the bill gets split. While guests pick from their links, the
+This is where the bill gets split, on one screen: the Assign step. The
+organizer adds the people at the table, shows everyone a QR code or shares
+one link, and each guest claims their name and picks (receipts/group-page.md).
+Someone who turns up late is added without stopping anyone (ADR-0021).
+While guests pick, the
 organizer watches one board: who took each item, what nobody has claimed,
 who is finished, and what each person owes so far. The organizer picks their
 own items on the same board. When something is wrong, or someone has no
@@ -14,11 +18,24 @@ saves without a guest's pick undoing the fix (ADR-0017).
 
 ## Where it lives
 
-- apps/web/app/receipts/[id]/picks/page.tsx: the Picks step. Runs the step
-  guard (receipts/flow.md) and renders the board. Replaces the placeholder.
-- apps/web/app/receipts/[id]/picks/PicksBoard.tsx: client board; both modes,
+- apps/web/app/receipts/[id]/assign/page.tsx: the Assign step. Runs the step
+  guard (receipts/flow.md) and renders the board.
+- apps/web/app/receipts/[id]/assign/PicksBoard.tsx: client board; both modes,
   the people bar, item cards, the totals bar, Save, and the picking switch.
-- apps/web/app/receipts/[id]/picks/picks-form.ts: pure; the board model built
+- apps/web/app/receipts/[id]/assign/PersonSheet.tsx: the add and person
+  sheets: name and contact fields, pick-link actions and Remove.
+- apps/web/app/receipts/[id]/assign/ShareCard.tsx: the group link's QR code
+  and share actions.
+- apps/web/app/receipts/[id]/assign/roster.ts: pure; contact field checks,
+  the roster part of the draft and its PUT body (moved from the former
+  People screen).
+- apps/web/app/receipts/[id]/participants/page.tsx and picks/page.tsx:
+  permanent redirects here (receipts/flow.md).
+- apps/web/app/lib/pick-link-share.ts: pure `sms:` and `mailto:` builders and
+  the share message.
+- `qrcode` (new dependency, MIT): renders the group URL as an SVG on the
+  client, with no network request and no image file.
+- apps/web/app/receipts/[id]/assign/picks-form.ts: pure; the board model built
   from receipt detail, the editing draft, coverage per item, readiness per
   person, running totals formatted for display, and the save plan (which
   requests, in which order).
@@ -36,7 +53,7 @@ saves without a guest's pick undoing the fix (ADR-0017).
 - apps/web/app/globals.css: the six `--color-person-*` avatar fills
   (docs/specs/components.md, "Design tokens").
 - apps/web/app/lib/link-guard.ts and
-  apps/web/app/receipts/[id]/participants/leave-guard.ts: reused for unsaved
+  apps/web/app/lib/leave-guard.ts: reused for unsaved
   edits.
 - apps/web/tests/picks-screen.test.ts, apps/web/tests/use-receipt-refresh.test.ts
   and packages/domain/tests/allocate.test.ts.
@@ -44,7 +61,10 @@ saves without a guest's pick undoing the fix (ADR-0017).
   `PUT /api/receipts/[id]/picks` and `POST /api/receipts/[id]/picking`
   (receipts/guest-picks.md), `PUT .../assignments` and
   `PUT .../shared-allocations` (bills/allocations.md), and
-  `PATCH /api/receipts/[id]` for the split mode (receipts/edit.md).
+  `PATCH /api/receipts/[id]` for the split mode (receipts/edit.md);
+  `POST` and `PUT /api/receipts/[id]/participants` (receipts/participants.md);
+  `POST` and `DELETE .../participants/[participantId]/pick-link` and
+  `GET` and `POST .../group-link` (receipts/guest-picks.md).
 
 ## Behavior
 
@@ -53,8 +73,10 @@ saves without a guest's pick undoing the fix (ADR-0017).
 - Heading "Who had what". The subtitle depends on the mode: "Picking is
   open. Picks show up here as people make them." or "Picking is paused. Pick
   a person, then tap what they had."
-- One column at every width, top to bottom: the **people bar**, the item
-  count line, the **item cards**, and a sticky **totals bar** at the bottom.
+- A QR-code button beside the heading shows and hides the **share card**.
+- One column at every width, top to bottom: the **people bar**, the share
+  card when shown, the item count line, the **item cards**, and a sticky
+  **totals bar** at the bottom.
   The totals bar holds the selected person's total, the everyone-list it
   expands to, the mode's buttons (**Pause picking to edit**, or **Save** and
   **Open picking**) and any error, as on the Items screen
@@ -78,7 +100,90 @@ saves without a guest's pick undoing the fix (ADR-0017).
   organizer row). The bar is a single-select `ToggleGroup`, so arrow keys
   move between people; it scrolls sideways when it doesn't fit, without
   scrolling the page.
+- After the last avatar, a **+** button (named "Add person") opens the add
+  sheet. It is disabled at 50 people, with a note that 50 is the limit.
+- Tapping the avatar that is already selected, or pressing Enter on it,
+  opens that person's sheet. A hint under the bar says so until the
+  organizer has opened one sheet on this page.
+- While only the organizer is on the receipt, a line under the bar reads
+  "Add the people you're splitting with."
 - In EVEN mode the bar still selects whose total the totals bar shows.
+
+### Adding people
+
+- The add sheet has Name (placeholder "Guest 2", the name the API will
+  save), Phone and Email, with visible labels, and **Add**. Phone and email
+  are checked on blur and on Add with the shared `normalizePhone` and
+  `normalizeEmail`; an invalid value shows the API's message under its
+  field and blocks Add.
+- **Add** sends `POST .../participants` right away, in both modes, with no
+  Save (ADR-0021). While it is in flight the sheet's fields and Add are
+  disabled. On success the sheet closes, the new person's avatar appears
+  last and is selected, and a toast says "Added Priya".
+- On failure the sheet stays open with what was typed and shows the API's
+  message: the 50 limit, a finalized receipt, or a network failure.
+- While editing, the draft moves onto the add's revision when it is exactly
+  one past the draft's, keeping every unsaved change. Otherwise another
+  change landed; the board shows the 409 message with **Reload** (below).
+
+### A person's sheet
+
+- Shows the person's name, their contact line ("(212) 555-0101 ·
+  maya@example.com" or "No phone or email") and their link status:
+  **Claimed** (they hold a personal link, from the group link or sent
+  here), or **No link**.
+- **Edit** turns the name, phone and email into fields with **Done**.
+  **Remove** confirms in an `AlertDialog` naming the person, and says so if
+  their link will stop working. Both change the draft only, while editing;
+  while picking is open both are disabled with "Pause picking to edit or
+  remove Sam." Removing someone also removes them from every item in the
+  draft. The organizer's own sheet has Edit but no Remove and no link.
+- Link actions work in both modes and on a finalized receipt, and never
+  change the revision:
+  - With no link, **Create link** issues one.
+  - With a link, **Send new link** confirms that the earlier link will stop
+    working, then rotates it. The sheet suggests it for someone who can't
+    get back in.
+  - Issuing or rotating shows the URL once in a read-only field, with
+    **Text** (when a phone is saved), **Email** (when an email is saved) and
+    **Copy link**, built by pick-link-share.ts with the message "Pick what
+    you had at <merchant>: <url>" or "Tap the items you had: <url>", subject
+    "Split Bill". The field says "Shown once; sending again makes a new
+    link."
+  - **Release name**, for a claimed person, confirms and then revokes their
+    link, so the name can be claimed again from the group link; their picks
+    and done state stay. It is for a name someone else claimed by mistake.
+- Link actions are only offered for saved people; a person added while
+  editing is saved by Add, so this is everyone on the bar.
+- The sheet is a dialog: it traps focus, closes on Escape, and returns focus
+  to the avatar.
+
+### Share card
+
+- On a draft the share card offers the receipt's group link (ADR-0017) to
+  the whole table. It starts shown while nobody besides the organizer has
+  claimed a name, and hidden otherwise; the heading's QR button toggles it,
+  and the choice is kept while the page is open.
+- With no group link, the card reads "Let everyone pick their own items"
+  with **Make a link**, which sends `POST .../group-link`.
+- With one, the card reads "No account needed. Anyone with this link can
+  claim their name and pick." and shows the QR code (at least 160px, on
+  white in both themes so phones can read it), **Share link** and **Copy**.
+  The URL comes from `GET .../group-link` when the board loads, or from the
+  POST that made it.
+  - **Share link** opens the device's share sheet (`navigator.share`) with
+    the same message as a personal link; where there is none it copies.
+  - **Copy** copies the URL and toasts "Link copied"; if the clipboard is
+    unavailable, a read-only field shows the URL selected.
+  - **New link** in the card's menu confirms ("People who haven't picked
+    their name yet will need the new link"), then rotates it.
+- When the GET returns null for a receipt that has a group link (ADR-0022),
+  the card says "This link can't be shown again" with **Make a new link**,
+  which rotates.
+- While editing, the card adds "Picking is paused. People can claim their
+  name now and pick once you open picking."
+- A finalized receipt shows no share card; the same link then shows the
+  split, and the QR button stays available to share it.
 
 ### Items
 
@@ -119,7 +224,7 @@ saves without a guest's pick undoing the fix (ADR-0017).
   - **Done**: picksSubmittedAt is set.
   - **Still picking**: they have a link and haven't pressed done.
   - **No link**: they have no link, so the organizer assigns their items
-    while editing. The row links to People to send one.
+    while editing, or shares the group link. The row opens their sheet.
   A summary line reads "2 of 3 done". The organizer has no readiness.
 - Expanded, the list scrolls inside the bar, which never takes more than
   half the viewport. It starts collapsed; the choice is kept while the page
@@ -216,11 +321,15 @@ saves without a guest's pick undoing the fix (ADR-0017).
   draft with the receipt that request returned before choosing the next:
   1. `PATCH .../[id]` with `splitMode`, when the mode changes. Moving to
      SHARED_ITEMS goes first so shared allocations are accepted; moving to
-     EVEN is the only request, since it clears the rest.
+     EVEN skips 2 and 3, since it clears every assignment.
   2. `PUT .../shared-allocations` with every item that has two or more
      people (SHARED_ITEMS only), when those changed.
   3. `PUT .../assignments` with every item that has exactly one person, when
      those changed.
+  4. `PUT .../participants` with the whole roster in display order, when a
+     name, contact or removal changed. It goes last, because the API refuses
+     to remove someone who still has items, and 2 and 3 have taken theirs
+     away. New people are never in it; Add saved them already.
   A request that would change nothing is not sent. After Save, a "Saved"
   toast, the draft resets to the saved receipt, and the step bar refreshes.
 - If a later request fails after an earlier one succeeded, the board keeps
@@ -228,9 +337,11 @@ saves without a guest's pick undoing the fix (ADR-0017).
   what is still different.
 - **409**: "This receipt changed somewhere else. Reload to see the latest."
   with **Reload**; the draft is kept until Reload. **400**: the API's
-  message. **401**: to `/login`, returning here. Network failure: the draft
+  message, which for a removal names why (for example, the person is the
+  payer). **401**: to `/login`, returning here. Network failure: the draft
   is kept and the bar says so. Errors show in the action bar and take focus.
-- **Open picking** sends `POST .../picking { open: true }`. With unsaved
+- **Open picking** sends `POST .../picking { open: true }`. While only the
+  organizer is on the receipt it is disabled, with "Add someone first". With unsaved
   changes it reads **Save and open picking** and saves first; if the save
   fails, picking stays paused. After opening, the board is live and polling
   starts. A 409 (for example, the receipt was un-reviewed from another tab)
@@ -271,6 +382,17 @@ created through the app, where the organizer is Demo User.
 | Receipt has no organizer row | First person selected; no card is tappable while picking is open; everything else works |
 | Finalized receipt | Read-only board with bill amounts; no polling |
 | Phone at 375px, 8 people | People bar scrolls sideways; totals bar stays at the bottom; no horizontal page scroll |
+| Only You on the receipt | "Add the people you're splitting with."; Open picking disabled with "Add someone first" |
+| Picking open; + → Name "Priya" → Add | POST sent at once; Priya's avatar appears last, selected; "Added Priya"; guests keep picking |
+| Editing with unsaved taps; add Priya | Draft kept on the add's revision; Save then succeeds |
+| Picking open; open Sam's sheet | Edit and Remove disabled with "Pause picking to edit or remove Sam."; link actions available |
+| Editing; remove Sam, who had Miso soup; Save | PUT assignments without Sam, then PUT participants without Sam |
+| No group link yet | Share card with **Make a link**; after it, QR code, Share link and Copy |
+| Reload after making the group link | Same QR code and URL, from the owner GET |
+| Group link made before it was stored encrypted | "This link can't be shown again" with **Make a new link** |
+| Maya claims her name from the group link | Within 5 s her row reads Still picking and her sheet reads Claimed |
+| Release name on Maya | Her link stops working; her name is claimable again; her picks stay |
+| Open `/receipts/[id]/participants` or `/receipts/[id]/picks` | Lands here |
 
 ## Verify
 
@@ -278,12 +400,18 @@ created through the app, where the organizer is Demo User.
   ways, unclaimed flags per split mode, readiness), the running totals
   (covered amounts equal the preview route's for each split mode, the items
   so far rule), the save plan for each mode change and assignment change
-  (requests, order, and nothing sent when nothing changed), the organizer's
+  (requests, order, the roster PUT last after a removal, and nothing sent
+  when nothing changed), moving the draft onto an add's revision (and the
+  409 when the add's revision isn't the next one), the share card's states
+  (no link, loading, link, unreadable link, editing), the organizer's
   toggle set, and static renders of picking open, editing, EVEN and
   finalized, the selected person's card state and Select all / Deselect
   all in the draft. Against PGlite, it saves generated drafts through the real
   routes until the plan is empty, and checks the board's amounts equal
-  previewReceipt's, including EVEN. use-receipt-refresh.test.ts covers the
+  previewReceipt's, including EVEN, and saves a removal and a rename through
+  the roster PUT. person-sheet.test.ts covers the contact checks, the
+  pick-link message and hrefs, the leave guard, the add form, and the person
+  sheet in each mode. use-receipt-refresh.test.ts covers the
   5 s interval, no reads while hidden, a read on focus, one read in flight
   at most, handing over state only on a revision, mode, link or done change, stopping,
   and the 401, 404 and failure paths. allocate.test.ts covers owed amounts,
@@ -291,17 +419,21 @@ created through the app, where the organizer is Demo User.
   always equal the items.
 - pnpm typecheck and pnpm build pass.
 - Two-browser drill (pnpm dev, signed in): on the seed receipt, confirm the
-  items, send Sam a link from People, and open picking. In a private window,
-  open Sam's link with the pick API (receipts/guest-picks.md; the guest page
-  isn't built yet) and pick Miso soup; it shows on the board within 5 s.
-  Press done; Sam reads Done within 5 s.
+  items, make the group link and open picking. In a private window, open the
+  group link, claim Sam and pick Miso soup; it shows on the board within
+  5 s. Press done; Sam reads Done within 5 s. Back on the board, add Priya
+  without pausing; Check again on the group page lists her. Reload the
+  board: the same QR code.
+- Phone drill: scan the QR code with a real phone; it opens the group page.
+  Share link opens the share sheet.
 - Drill: pause; select You and tap Salmon roll and Edamame; select Sam and
   tap Miso soup and Edamame; Save (no 409), then Open picking. The board shows Demo User
   $27.06 and Sam $11.60, the same as `POST /api/receipts/[id]/preview`.
 - Phone pass at 375px from web.md, in light and dark, and a keyboard-only
   pass: arrow keys move through the people bar, Tab reaches each card and
   Space toggles it, and Select all, the totals chevron, Split, Save and
-  Open picking are reachable.
+  Open picking are reachable; + and Enter on the selected avatar open their
+  sheets, which trap focus and return it to the avatar on Escape.
 
 ## Constraints & decisions
 
@@ -334,6 +466,19 @@ created through the app, where the organizer is Demo User.
   never pauses or opens picking on its own.
 - Readiness doesn't gate anything; finalize's coverage rule is the only
   gate (receipts/guest-picks.md).
+- People and picks share one screen (ADR-0021): the avatar bar is already
+  the roster, and adding a late arrival, sharing the link and watching them
+  pick happen in one place. Contact details live in each person's sheet,
+  not on the bar, because most people now join through the group link and
+  need none.
+- Add saves at once in both modes rather than joining the draft, so a new
+  person has an id before any assignment names them, and the save plan only
+  ever renames or removes.
+- The group link is shown from storage rather than rotated on each visit
+  (ADR-0022), so the QR code on screen is always the one already shared.
+  Receipt detail doesn't carry it, so the 5-second poll never repeats it.
+- The QR code is drawn on the client by `qrcode` rather than by a
+  third-party image service, so the link never leaves the browser.
 
 ## Out of scope
 
@@ -341,9 +486,7 @@ created through the app, where the organizer is Demo User.
   owners (bills/allocations.md).
 - Partial payments and recording who paid (the Finalize step, not yet
   specified).
-- Sending, rotating or revoking links, and the group link
-  (receipts/participants-screen.md); a share card or QR code on this
-  screen.
-- Adding people from this screen; that is the People step.
+- Reordering people; the roster keeps the order they were added in.
+- The app sending SMS or email itself, and importing contacts.
 - The payer; chosen on Finalize.
-- The guest page (receipts/guest-picks.md).
+- The guest pages (receipts/guest-picks.md, receipts/group-page.md).

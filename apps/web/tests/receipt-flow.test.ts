@@ -9,7 +9,7 @@ import { beforeEach, describe, expect, it, vi } from "vitest";
 const mocks = vi.hoisted(() => ({
   currentUserId: vi.fn<() => Promise<string | null>>(),
   getReceipt: vi.fn(),
-  pathname: "/receipts/r1/participants",
+  pathname: "/receipts/r1/assign",
   redirect: vi.fn((to: string) => { throw new Error(`REDIRECT ${to}`); }),
   notFound: vi.fn(() => { throw new Error("NOT_FOUND"); }),
 }));
@@ -57,26 +57,26 @@ describe("step guard", () => {
   it("redirects each locked step to the furthest available one", async () => {
     // Scan in progress: everything after Scan goes to Scan.
     mocks.getReceipt.mockResolvedValue(detail({ parseStatus: "PARSING", reviewedAt: null }));
-    for (const step of ["items", "participants", "picks", "finalize"] as const) {
+    for (const step of ["items", "assign", "finalize"] as const) {
       await expect(loadStep("r1", step)).rejects.toThrow("REDIRECT /receipts/r1/scan");
     }
-    // Not reviewed: People, Picks and Finalize go to Items.
+    // Not reviewed: Assign and Finalize go to Items.
     mocks.getReceipt.mockResolvedValue(detail({ reviewedAt: null }));
-    for (const step of ["participants", "picks", "finalize"] as const) {
+    for (const step of ["assign", "finalize"] as const) {
       await expect(loadStep("r1", step)).rejects.toThrow("REDIRECT /receipts/r1/items");
     }
-    // Only the organizer: Picks and Finalize go to People.
+    // Only the organizer: Assign renders, Finalize goes to Assign.
     mocks.getReceipt.mockResolvedValue(detail({ participants: [{ id: "org" }] }));
-    await expect(loadStep("r1", "picks")).rejects.toThrow("REDIRECT /receipts/r1/participants");
-    await expect(loadStep("r1", "finalize")).rejects.toThrow("REDIRECT /receipts/r1/participants");
-    // An item unassigned: Finalize goes to Picks.
+    await expect(loadStep("r1", "assign")).resolves.toMatchObject({ id: "r1" });
+    await expect(loadStep("r1", "finalize")).rejects.toThrow("REDIRECT /receipts/r1/assign");
+    // An item unassigned: Finalize goes to Assign.
     mocks.getReceipt.mockResolvedValue(detail());
-    await expect(loadStep("r1", "finalize")).rejects.toThrow("REDIRECT /receipts/r1/picks");
+    await expect(loadStep("r1", "finalize")).rejects.toThrow("REDIRECT /receipts/r1/assign");
   });
 
   it("lets an available step render, including going back", async () => {
     mocks.getReceipt.mockResolvedValue(detail());
-    for (const step of ["scan", "items", "participants", "picks"] as const) {
+    for (const step of ["scan", "items", "assign"] as const) {
       await expect(loadStep("r1", step)).resolves.toMatchObject({ id: "r1" });
     }
     expect(mocks.redirect).not.toHaveBeenCalled();
@@ -114,38 +114,38 @@ describe("step bar", () => {
   }
 
   it("names the shown step for phones and marks it current", () => {
-    const html = render({ participants: [{ id: "org" }] }, "/receipts/r1/participants");
-    expect(html).toContain("Step 3 of 5 · People");
-    expect(html).toMatch(/<a aria-current="step"[^>]*href="\/receipts\/r1\/participants"/);
+    const html = render({ participants: [{ id: "org" }] }, "/receipts/r1/assign");
+    expect(html).toContain("Step 3 of 4 · Assign");
+    expect(html).toMatch(/<a aria-current="step"[^>]*href="\/receipts\/r1\/assign"/);
     expect(html.match(/aria-current="step"/g)).toHaveLength(1);
   });
 
   it("disables Next with the reason when the next step is locked", () => {
-    const html = render({ participants: [{ id: "org" }] }, "/receipts/r1/participants");
+    const html = render({ participants: [{ id: "org" }] }, "/receipts/r1/assign");
     expect(html).toMatch(/<button[^>]*disabled=""[^>]*aria-describedby="step-next-reason"[^>]*>Next<\/button>/);
     expect(html).toContain("Add someone besides you");
     expect(html).toMatch(/<a[^>]*href="\/receipts\/r1\/items"[^>]*>Back<\/a>/);
   });
 
   it("links Next when the next step is available", () => {
-    const html = render({}, "/receipts/r1/participants");
-    expect(html).toMatch(/<a[^>]*href="\/receipts\/r1\/picks"[^>]*>Next<\/a>/);
+    const html = render({ items: [{ assignedParticipantId: "maya", sharedAllocations: [] }] }, "/receipts/r1/assign");
+    expect(html).toMatch(/<a[^>]*href="\/receipts\/r1\/finalize"[^>]*>Next<\/a>/);
     expect(html).not.toContain("step-next-reason");
   });
 
   it("never links a locked step", () => {
     const html = render({ parseStatus: "PARSING", reviewedAt: null }, "/receipts/r1/scan");
-    for (const key of ["items", "participants", "picks", "finalize"]) {
+    for (const key of ["items", "assign", "finalize"]) {
       expect(html).not.toContain(`href="/receipts/r1/${key}"`);
     }
-    expect(html.match(/aria-disabled="true"/g)).toHaveLength(4);
+    expect(html.match(/aria-disabled="true"/g)).toHaveLength(3);
     expect(html).toContain("Wait for the scan to finish");
   });
 });
 
 describe("step bar freshness", () => {
   it("re-renders the layout when the step in the URL changes, not on the first render", () => {
-    expect(stepChanged("/receipts/r1/items", "/receipts/r1/participants")).toBe(true);
+    expect(stepChanged("/receipts/r1/items", "/receipts/r1/assign")).toBe(true);
     expect(stepChanged("/receipts/r1/items", "/receipts/r1/items")).toBe(false);
   });
 });
