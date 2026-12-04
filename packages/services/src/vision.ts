@@ -3,16 +3,17 @@ import { MAX_ATTACHMENT_BYTES } from "./storage";
 
 const MAX_RESPONSE_CHARS = 100_000;
 const PROMPT = `Read this restaurant receipt and reply with ONLY minified JSON (no markdown or explanation) in exactly this shape:
-{"merchantName":string|null,"address":string|null,"purchasedAt":"YYYY-MM-DD"|null,"subtotal":"0.00"|null,"tax":"0.00"|null,"tip":"0.00"|null,"total":"0.00"|null,"items":[{"name":string,"quantity":"1"|null,"unitPrice":"0.00"|null,"totalPrice":"0.00"}]}
+{"merchantName":string|null,"address":string|null,"purchasedAt":"YYYY-MM-DD"|null,"subtotal":"0.00"|null,"tax":"0.00"|null,"tip":"0.00"|null,"total":"0.00"|null,"handwrittenTip":"0.00"|null,"handwrittenTotal":"0.00"|null,"items":[{"name":string,"quantity":"1"|null,"unitPrice":"0.00"|null,"totalPrice":"0.00"}]}
 Rules:
 - Include only food and drink lines. Skip subtotal, tax, tip, total, payment, card, cash and change lines. Never turn suggested-tip tables or handwriting into items.
 - Copy every amount exactly as printed. Never multiply or calculate: if "3 MARTINI 39.00" is printed, use quantity "3" and totalPrice "39.00".
 - Money values are plain numbers with two decimals, with no currency symbol or comma.
 - purchasedAt must be YYYY-MM-DD. Use null when uncertain; never guess.
-- tax is only a line labeled tax. A service fee or percentage fee goes in tip.
-- Use printed receipt fields as authoritative. A clearly handwritten tip may be recorded as tip, but do not use a handwritten total calculation to replace the printed receipt total.
+- tax is only a line labeled tax. A printed service fee, gratuity or percentage fee goes in tip.
+- subtotal, tax, tip and total come only from printed text, never from handwriting.
+- If a tip amount is written by hand, copy it into handwrittenTip. If a total is written by hand, copy it into handwrittenTotal. Use null when there is none or it is hard to read. Ignore all other handwriting, such as notes, extra amounts and calculations.
 - Ignore suggested-tip tables.
-- If both a pre-tip total and post-tip total are included, use the post-tip total as the final total.`
+- If both a printed pre-tip total and a printed post-tip total are included, use the post-tip total as the final total.`
 
 
 function contentText(content: unknown): string {

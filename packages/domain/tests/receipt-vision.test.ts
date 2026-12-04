@@ -1,6 +1,6 @@
 import { readFile } from "node:fs/promises";
 import { describe, expect, it } from "vitest";
-import { parseReceiptExtraction } from "../src/receipt-parsing";
+import { applyHandwriting, parseReceiptExtraction } from "../src/receipt-parsing";
 
 const cases = [
   {
@@ -17,7 +17,8 @@ const cases = [
     items: [["Hickory-Bbq Burger", "20.00"], ["Coke", "3.95"]],
   },
   {
-    file: "r3.txt", subtotal: "233.00", tax: "24.16", tip: "64.29", total: "257.16",
+    // The handwritten tip and total check out against the printed total.
+    file: "r3.txt", subtotal: "233.00", tax: "24.15", tip: "64.29", total: "321.45",
     items: [
       ["Ribeye", "72.00"], ["Filet Mignon", "62.00"], ["Truffle Mac and Cheese", "12.00"],
       ["Caesar Salad", "12.00"], ["Espresso Martini", "15.00"], ["Old Fashioned", "14.00"],
@@ -35,21 +36,23 @@ const cases = [
     ],
   },
   {
-    // This newly recorded response says 2.99; preserve it as returned.
     file: "r5.txt", subtotal: "16.76", tax: "1.43", tip: null, total: "18.19",
     items: [
-      ["Crunchwrap Supreme", "4.99"], ["Fiesta Potatoes", "4.78"], ["Cheesy Rollup", "2.00"],
+      ["Crunchwrap Supreme", "4.99"], ["Fiesta Potatoes", "4.78"], ["No Sour Cream", "0.00"],
+      ["Cheesy Rollup", "2.00"],
       ["Cinnamon Twists", "1.00"], ["Chzy Bean Rice Bur", "1.00"], ["Lg Blast Freeze", "2.99"],
       ["Hot Sauce", "0.00"],
     ],
   },
   {
-    file: "r6.txt", subtotal: "674.00", tax: "55.58", tip: "300.00", total: "729.58",
+    // The handwritten $300 tip and $1029 total don't check out against the
+    // printed $729.58, so both are ignored. Names are kept as recorded.
+    file: "r6.txt", subtotal: "674.00", tax: "55.58", tip: null, total: "729.58",
     items: [
-      ["Mexican Martini", "39.00"], ["Cabra Borracha", "25.00"], ["Albondigas", "13.00"],
-      ["GLS - Alto Moncayo", "39.00"], ["Grilled Churrasco Steak", "35.00"],
-      ["Filet Mignon", "65.00"], ["Chuleton de Buey", "90.00"],
-      ["Seared Diver Scallops", "31.00"], ["Double Food", "337.00"],
+      ["3 Mexican Martini", "39.00"], ["Cabra Borracha", "25.00"], ["Albonidigas", "13.00"],
+      ["3 GLS - Alto Moncayo", "39.00"], ["Grilled Churrasco Steak", "35.00"],
+      ["Filet Mignon", "65.00"], ["2 Chuleton de Buey", "90.00"],
+      ["Seared Diver Scallops", "31.00"], ["Double Food.", "337.00"],
     ],
   },
 ] as const;
@@ -83,4 +86,40 @@ describe("Issue #83 recorded vision responses", () => {
   };
 
   it.each(cases)("matches receipt items and exact monetary values for $file", checkRecordedResponse);
+});
+
+describe("handwriting (receipts/parse.md)", () => {
+  const printed = {
+    merchantName: null, address: null, purchasedAt: null,
+    subtotal: "233.00", tax: "24.15", tip: null, total: "257.16",
+    items: [{ name: "Ribeye", quantity: "1", unitPrice: null, totalPrice: "233.00" }],
+  };
+
+  it("uses a handwritten tip and total that check out against the printed total", () => {
+    expect(applyHandwriting(printed, { tip: "64.29", total: "321.45" })).toMatchObject({ tip: "64.29", total: "321.45" });
+  });
+
+  it("adds a handwritten tip to a printed gratuity when the sum checks out", () => {
+    expect(applyHandwriting({ ...printed, tip: "10.00", total: "267.16" }, { tip: "5.00", total: "272.16" }))
+      .toMatchObject({ tip: "15.00", total: "272.16" });
+  });
+
+  it("ignores both when they are a cent off, when one is missing, or when the tip is zero", () => {
+    for (const handwritten of [
+      { tip: "64.29", total: "321.44" }, { tip: "300.00", total: "1029.00" },
+      { tip: "64.29", total: null }, { tip: null, total: "321.45" }, { tip: "0.00", total: "257.16" },
+    ]) {
+      expect(applyHandwriting(printed, handwritten)).toEqual(printed);
+    }
+    expect(applyHandwriting({ ...printed, total: null }, { tip: "64.29", total: "321.45" })).toMatchObject({ tip: null, total: null });
+  });
+
+  it("reads the model's fields, ignoring unreadable handwriting instead of failing", () => {
+    const parsed = (handwrittenTip: unknown, handwrittenTotal: unknown) =>
+      parseReceiptExtraction({ ...printed, purchasedAt: null, handwrittenTip, handwrittenTotal });
+    expect(parsed(64.29, "321.45")).toMatchObject({ tip: "64.29", total: "321.45" });
+    expect(parsed("1,029", "abc")).toMatchObject({ tip: null, total: "257.16" });
+    expect(parsed(undefined, undefined)).toMatchObject({ tip: null, total: "257.16" });
+    expect(parsed("64.29", "321.45")).not.toHaveProperty("handwrittenTip");
+  });
 });

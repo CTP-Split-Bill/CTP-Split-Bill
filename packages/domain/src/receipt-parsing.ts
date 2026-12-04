@@ -35,10 +35,30 @@ export function normalizeReceiptExtraction(extraction: ReceiptExtraction): Recei
   return normalized.data;
 }
 
+// A handwritten tip and total are used only when they check out: the printed
+// total plus the handwritten tip is exactly the handwritten total. Otherwise
+// both are ignored (receipts/parse.md, "Handwriting").
+export function applyHandwriting(
+  extraction: ReceiptExtraction,
+  handwritten: { tip: string | null; total: string | null },
+): ReceiptExtraction {
+  const printedTotal = cents(extraction.total);
+  const tip = cents(handwritten.tip);
+  const total = cents(handwritten.total);
+  if (printedTotal === null || tip === null || total === null || tip === 0) return extraction;
+  if (printedTotal + tip !== total) return extraction;
+  const printedTip = cents(extraction.tip) ?? 0;
+  return { ...extraction, tip: ((printedTip + tip) / 100).toFixed(2), total: handwritten.total };
+}
+
+// An unreadable handwritten amount is treated as absent, never as a failure.
+const handwrittenMoney = money.nullable().catch(null);
+
 export function parseReceiptExtraction(value: unknown): ReceiptExtraction {
   // Normalize common model representations here so the parser uses only one
   // application boundary before the shared Extraction schema is applied.
   let input = value;
+  let handwritten: { tip: string | null; total: string | null } = { tip: null, total: null };
   if (value && typeof value === "object" && !Array.isArray(value)) {
     const record = value as Record<string, unknown>;
     const blankToNull = (entry: unknown) => typeof entry === "string" && entry.trim() === "" ? null : entry;
@@ -94,10 +114,14 @@ export function parseReceiptExtraction(value: unknown): ReceiptExtraction {
       });
     }
     input = normalized;
+    handwritten = {
+      tip: handwrittenMoney.parse(normalizeMoney(record.handwrittenTip ?? null)),
+      total: handwrittenMoney.parse(normalizeMoney(record.handwrittenTotal ?? null)),
+    };
   }
   const parsed = Extraction.safeParse(input);
   if (!parsed.success) throw new ApiError("INVALID_INPUT", "Photo has no usable receipt extraction; correct it manually", 400);
-  return normalizeReceiptExtraction(parsed.data);
+  return applyHandwriting(normalizeReceiptExtraction(parsed.data), handwritten);
 }
 
 export function checkReceiptTotals(extraction: Pick<ReceiptExtraction, "subtotal" | "tax" | "tip" | "total">) {
