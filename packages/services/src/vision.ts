@@ -11,7 +11,9 @@ Rules:
 - purchasedAt must be YYYY-MM-DD. Use null when uncertain; never guess.
 - tax is only a line labeled tax. A service fee or percentage fee goes in tip.
 - Use printed receipt fields as authoritative. A clearly handwritten tip may be recorded as tip, but do not use a handwritten total calculation to replace the printed receipt total.
-- Ignore suggested-tip tables.`;
+- Ignore suggested-tip tables.
+- If both a pre-tip total and post-tip total are included, use the post-tip total as the final total.`
+
 
 function contentText(content: unknown): string {
   if (typeof content === "string") return content;
