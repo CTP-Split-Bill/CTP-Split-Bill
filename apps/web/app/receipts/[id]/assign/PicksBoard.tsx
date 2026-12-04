@@ -1,8 +1,9 @@
 "use client";
-// Picks step: the live picks board while picking is open, the same board with
-// editable people while paused, Save and the picking switch.
+// Assign step: the people bar with Add and each person's sheet, the group
+// link's share card, the live picks board while picking is open, the same
+// board with editable people while paused, Save and the picking switch.
 // Spec: docs/specs/bills/split-screen.md.
-import { CheckIcon, ChevronUpIcon } from "lucide-react";
+import { CheckIcon, ChevronUpIcon, PlusIcon, QrCodeIcon } from "lucide-react";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { useEffect, useRef, useState } from "react";
@@ -15,7 +16,10 @@ import { cn } from "../../../lib/cn";
 import { installLinkGuard } from "../../../lib/link-guard";
 import { loginPath } from "../../../lib/page-access";
 import { useReceiptRefresh } from "../../../lib/use-receipt-refresh";
-import { installLeaveGuard } from "../participants/leave-guard";
+import { installLeaveGuard } from "../../../lib/leave-guard";
+import { AddPersonDialog, PersonDialog, type SheetPerson } from "./PersonSheet";
+import { MAX_PARTICIPANTS } from "./roster";
+import { ShareCard, useGroupLink } from "./ShareCard";
 import {
   type BoardReceipt,
   type Avatar,
@@ -27,10 +31,13 @@ import {
   applyDraft,
   boardView,
   changeable,
+  draftAfterAdd,
   draftFrom,
+  editPerson,
   isDirty,
   nextSaveStep,
   organizerItems,
+  removePerson,
   saveStepPath,
   selectedCount,
   selectedText,
@@ -43,6 +50,7 @@ import {
 } from "./picks-form";
 
 export const LEAVE_MESSAGE = "You have unsaved changes to who had what. Leave anyway?";
+export const SHEET_HINT = "Tap someone again to see their details and link.";
 const NETWORK_ERROR = "Couldn't reach the server. Check your connection and try again.";
 const CONFLICT = "This receipt changed somewhere else. Reload to see the latest.";
 const TOAST_POSITION = "top-center" as const;
@@ -73,8 +81,16 @@ export function PicksBoard({ initial }: { initial: BoardReceipt }) {
   const [error, setError] = useState<SaveError | null>(null);
   const [ownPending, setOwnPending] = useState<string[] | null>(null);
   const errorRef = useRef<HTMLDivElement>(null);
+  const [addOpen, setAddOpen] = useState(false);
+  const [sheetId, setSheetId] = useState<string | null>(null);
+  const [sheetSeen, setSheetSeen] = useState(false);
+  // The share card starts shown until someone besides the organizer has a name.
+  const [shareShown, setShareShown] = useState(
+    () => !initial.finalized && !initial.people.some((p) => p.id !== initial.organizerId && p.hasPickLink),
+  );
+  const [groupLink, setGroupLink] = useGroupLink(initial.id, initial.hasGroupLink, !initial.finalized);
   const base = `/receipts/${encodeURIComponent(saved.id)}`;
-  const here = `${base}/picks`;
+  const here = `${base}/assign`;
 
   const live = saved.pickingOpen && !saved.finalized;
   const editing = !saved.pickingOpen && !saved.finalized;
@@ -212,6 +228,65 @@ export function PicksBoard({ initial }: { initial: BoardReceipt }) {
     }
   }
 
+  // ---- Adding people (ADR-0020): saved at once, in either mode ----
+  async function addPerson(fields: { name: string; phone: string; email: string }): Promise<string | null> {
+    setError(null);
+    let res: Response;
+    try {
+      res = await fetch(`/api/receipts/${encodeURIComponent(saved.id)}/participants`, {
+        method: "POST",
+        cache: "no-store",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ displayName: fields.name, phone: fields.phone, email: fields.email }),
+      });
+    } catch {
+      return NETWORK_ERROR;
+    }
+    if (res.status === 401) {
+      window.location.assign(loginPath(here));
+      return null;
+    }
+    if (!res.ok) return errorMessage(res);
+    const next = toBoardReceipt(await res.json());
+    const added = next.people.find((p) => !saved.people.some((q) => q.id === p.id));
+    if (editing) {
+      const moved = draftAfterAdd(saved, draft, next);
+      if (moved) {
+        setSaved(next);
+        setDraft(moved);
+      } else {
+        // Something else landed too: the draft can't be trusted to save, so
+        // keep the old revision (Save would 409) and offer Reload.
+        setError({ message: CONFLICT, conflict: true });
+      }
+    } else {
+      adopt(next);
+    }
+    router.refresh();
+    setAddOpen(false);
+    if (added) {
+      setSelectedId(added.id);
+      toast.success(`Added ${added.name}`, { position: TOAST_POSITION });
+    }
+    return null;
+  }
+
+  function setPickLink(personId: string, hasPickLink: boolean) {
+    setSaved((s) => ({ ...s, people: s.people.map((p) => (p.id === personId ? { ...p, hasPickLink } : p)) }));
+  }
+
+  function select(id: string | null) {
+    // Tapping the selected avatar again opens their sheet.
+    if (id === null || id === selectedId) {
+      if (selectedId) {
+        setSheetId(selectedId);
+        setSheetSeen(true);
+      }
+      return;
+    }
+    setSelectedId(id);
+  }
+
   // ---- The organizer's own toggles while picking is open ----
   const ownWanted = useRef<string[] | null>(null);
   const ownSending = useRef(false);
@@ -254,10 +329,16 @@ export function PicksBoard({ initial }: { initial: BoardReceipt }) {
   const refreshFailed = live && failed;
   // Everyone's amount is known and adds up to the receipt, as saved: Finalize
   // is the next step. Not while the organizer's own toggle is still saving.
-  const ready = !saved.finalized && view.matchedTotal !== null && !dirty && ownPending === null;
+  // Finalize needs someone besides you (receipts/flow.md, "Steps").
+  const ready =
+    !saved.finalized &&
+    saved.people.some((p) => p.id !== saved.organizerId) &&
+    view.matchedTotal !== null && !dirty && ownPending === null;
   const hasAssignments = saved.splitMode !== "EVEN" && saved.items.some((i) => i.people.length > 0);
 
   const selected = view.people.find((p) => p.id === selectedId) ?? view.people[0] ?? null;
+  const others = shown.people.filter((p) => p.id !== shown.organizerId).length;
+  const sheetPerson = sheetFor(saved, draft, editing, sheetId);
   // Editing changes anyone through the draft; while picking is open only the
   // organizer's own picks can change (ADR-0017).
   // A save in flight disables the controls rather than removing them, so
@@ -281,7 +362,23 @@ export function PicksBoard({ initial }: { initial: BoardReceipt }) {
   return (
     <div className="space-y-5">
       <header className="space-y-1">
-        <h1 className="text-2xl font-bold">Who had what</h1>
+        <div className="flex items-center justify-between gap-3">
+          <h1 className="text-2xl font-bold">Who had what</h1>
+          {!saved.finalized && (
+          <Button
+            type="button"
+            variant="ghost"
+            size="icon"
+            className="size-11"
+            aria-label={shareShown ? "Hide the group link" : "Show the group link"}
+            aria-expanded={shareShown}
+            aria-controls="share-card"
+            onClick={() => setShareShown((v) => !v)}
+          >
+            <QrCodeIcon aria-hidden="true" className="size-6" />
+          </Button>
+          )}
+        </div>
         <p className="text-ink-muted">{subtitleFor(saved)}</p>
         {refreshFailed && <p className="text-sm text-ink-muted">{REFRESH_FAILED}</p>}
       </header>
@@ -290,8 +387,29 @@ export function PicksBoard({ initial }: { initial: BoardReceipt }) {
         <PeopleBar
           people={view.people}
           selectedId={selected.id}
-          onSelect={setSelectedId}
+          onSelect={select}
+          onAdd={saved.finalized ? null : () => setAddOpen(true)}
+          atLimit={saved.people.length >= MAX_PARTICIPANTS}
+          busy={busy !== null}
         />
+      )}
+      {!saved.finalized && others === 0 ? (
+        <p className="text-ink-muted">Add the people you&apos;re splitting with.</p>
+      ) : (
+        !sheetSeen && view.people.length > 1 && <p className="text-sm text-ink-muted">{SHEET_HINT}</p>
+      )}
+
+      {/* Finalized: the group link shows the summary; nothing left to share here. */}
+      {!saved.finalized && (
+        <div id="share-card" hidden={!shareShown}>
+          <ShareCard
+            receiptId={saved.id}
+            merchantName={saved.merchantName}
+            editing={editing}
+            link={groupLink}
+            onLink={setGroupLink}
+          />
+        </div>
       )}
 
       <section aria-label="Items" className="space-y-3">
@@ -358,8 +476,10 @@ export function PicksBoard({ initial }: { initial: BoardReceipt }) {
             selected={selected}
             expanded={expanded}
             onExpand={() => setExpanded((e) => !e)}
-            receiptBase={base}
-            canEditPeople={!saved.finalized}
+            onOpenPerson={(id) => {
+              setSheetId(id);
+              setSheetSeen(true);
+            }}
           />
         )}
         {error && (
@@ -398,7 +518,8 @@ export function PicksBoard({ initial }: { initial: BoardReceipt }) {
                   type="button"
                   variant={ready ? "outline" : "default"}
                   className="min-h-11 max-sm:flex-1 max-sm:px-3"
-                  disabled={busy !== null}
+                  disabled={busy !== null || others === 0}
+                  aria-describedby={others === 0 ? "open-picking-note" : undefined}
                   onClick={() => void setPicking(true)}
                 >
                   {busy === "open" ? "Opening…" : dirty ? "Save and open picking" : "Open picking"}
@@ -410,29 +531,93 @@ export function PicksBoard({ initial }: { initial: BoardReceipt }) {
                 <Link href={`${base}/finalize`}>Continue to Finalize</Link>
               </Button>
             )}
+            {editing && others === 0 && (
+              <p id="open-picking-note" className="w-full text-right text-sm text-ink-muted">
+                Add someone first
+              </p>
+            )}
           </div>
         )}
       </div>
+
+      <AddPersonDialog
+        open={addOpen}
+        onOpenChange={setAddOpen}
+        placeholder={`Guest ${others + 1}`}
+        onAdd={addPerson}
+      />
+      <PersonDialog
+        person={sheetPerson}
+        onOpenChange={(open) => !open && setSheetId(null)}
+        receiptId={saved.id}
+        merchantName={saved.merchantName}
+        editing={editing && busy === null}
+        lockedNote={
+          sheetPerson && live && !sheetPerson.isOrganizer
+            ? `Pause picking to edit or remove ${sheetPerson.label}.`
+            : sheetPerson && live
+              ? "Pause picking to edit your details."
+              : null
+        }
+        onEdit={(entry) => setDraft((d) => editPerson(d, entry))}
+        onRemove={() => {
+          if (!sheetPerson) return;
+          setDraft((d) => removePerson(d, sheetPerson.id));
+          setSheetId(null);
+          setSelectedId(saved.organizerId ?? saved.people[0]?.id ?? null);
+        }}
+        onLinkChange={(has) => sheetPerson && setPickLink(sheetPerson.id, has)}
+      />
     </div>
   );
+}
+
+// Who the open sheet shows: their details as the draft has them while
+// editing, as saved otherwise.
+export function sheetFor(saved: BoardReceipt, draft: Draft, editing: boolean, personId: string | null): SheetPerson | null {
+  const person = saved.people.find((p) => p.id === personId);
+  if (!person) return null;
+  const entry = (editing ? draft.roster.find((r) => r.id === person.id) : undefined) ?? {
+    id: person.id,
+    name: person.name,
+    phone: person.phone ?? "",
+    email: person.email ?? "",
+  };
+  const isOrganizer = person.id === saved.organizerId;
+  const guestIndex = saved.people.filter((p) => p.id !== saved.organizerId).findIndex((p) => p.id === person.id);
+  return {
+    id: person.id,
+    label: isOrganizer ? "You" : entry.name.trim() || person.name,
+    entry,
+    isOrganizer,
+    hasPickLink: person.hasPickLink,
+    placeholder: isOrganizer ? "You" : `Guest ${guestIndex + 1}`,
+  };
 }
 
 function PeopleBar({
   people,
   selectedId,
   onSelect,
+  onAdd,
+  atLimit,
+  busy,
 }: {
   people: PersonView[];
   selectedId: string;
-  onSelect: (id: string) => void;
+  // null when the selected avatar was tapped again (Radix single toggle).
+  onSelect: (id: string | null) => void;
+  onAdd: (() => void) | null;
+  atLimit: boolean;
+  busy: boolean;
 }) {
   return (
-    <section aria-label="People" className="-mx-4 overflow-x-auto border-b border-line px-4 pt-1 pb-4">
+    <section aria-label="People" className="-mx-4 flex w-auto items-start gap-3 overflow-x-auto border-b border-line px-4 pt-1 pb-4">
       <ToggleGroup
         type="single"
         aria-label="Whose items"
         value={selectedId}
-        onValueChange={(value) => value && onSelect(value)}
+        onValueChange={(value) => onSelect(value || null)}
         className="flex w-max gap-3 rounded-none border-0 bg-transparent p-0"
       >
         {people.map((person) => (
@@ -456,6 +641,26 @@ function PeopleBar({
           </ToggleGroupItem>
         ))}
       </ToggleGroup>
+      {onAdd && (
+        <div className="flex w-16 shrink-0 flex-col items-center gap-1 py-1">
+          <button
+            type="button"
+            aria-label="Add person"
+            aria-describedby={atLimit ? "people-limit" : undefined}
+            disabled={atLimit || busy}
+            onClick={onAdd}
+            className="flex size-12 cursor-pointer items-center justify-center rounded-full border-2 border-dashed border-line text-ink-muted outline-none hover:border-ink-muted hover:text-ink focus-visible:ring-[3px] focus-visible:ring-ring/50 disabled:cursor-default disabled:opacity-50"
+          >
+            <PlusIcon aria-hidden="true" className="size-6" />
+          </button>
+          <span aria-hidden="true" className="text-xs text-ink-muted">Add</span>
+          {atLimit && (
+            <span id="people-limit" className="sr-only">
+              50 people is the limit
+            </span>
+          )}
+        </div>
+      )}
     </section>
   );
 }
@@ -524,15 +729,13 @@ function TotalsBar({
   selected,
   expanded,
   onExpand,
-  receiptBase,
-  canEditPeople,
+  onOpenPerson,
 }: {
   view: BoardView;
   selected: PersonView;
   expanded: boolean;
   onExpand: () => void;
-  receiptBase: string;
-  canEditPeople: boolean;
+  onOpenPerson: (id: string) => void;
 }) {
   return (
     <div className="space-y-2">
@@ -569,12 +772,12 @@ function TotalsBar({
                 {person.readiness && (
                   <p className={cn("text-sm", person.readiness === "Done" ? "text-brand" : "text-ink-muted")}>
                     {person.readiness}
-                    {person.readiness === "No link" && canEditPeople && (
+                    {person.readiness === "No link" && (
                       <>
                         {" · "}
-                        <Link href={`${receiptBase}/participants`} className="underline underline-offset-2">
-                          Send one from People
-                        </Link>
+                        <button type="button" className="cursor-pointer underline underline-offset-2" onClick={() => onOpenPerson(person.id)}>
+                          Send them a link
+                        </button>
                       </>
                     )}
                   </p>

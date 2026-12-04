@@ -155,8 +155,8 @@ step's state from receipt detail; no progress is stored.
 - pnpm test: receipt-steps.test.ts covers every row of the step table, each
   split mode's coverage rule, and invalidation after items are replaced.
   receipt-flow.test.ts covers the guard's redirect target for each locked step
-  the `/receipts/[id]` redirect, and the `participants` and `picks`
-  redirects.
+  and the `/receipts/[id]` redirect; assign-redirects.test.ts covers the
+  `participants` and `picks` redirects.
 - pnpm typecheck and pnpm build pass.
 - Drill (pnpm dev, signed in): on a new receipt, paste
   `/receipts/[id]/finalize` into the address bar; it lands on the scan or

@@ -1,9 +1,9 @@
-// Unsaved-changes guard for the participants editor. A full page unload gets
+// Unsaved-changes guard for the organizer's editors and the guest picker. A full page unload gets
 // the browser's own prompt via beforeunload. Sign out is a server-action form
 // that navigates without unloading, so form submits are confirmed too; the
 // editor itself has no forms, so every submit while dirty leaves the draft.
-// Spec: docs/specs/receipts/participants-screen.md, "Editing the roster".
-export const LEAVE_MESSAGE = "You have unsaved changes to the people on this receipt. Leave anyway?";
+// Spec: docs/specs/bills/split-screen.md, "Editing".
+export const LEAVE_MESSAGE = "You have unsaved changes on this receipt. Leave anyway?";
 
 export function installLeaveGuard(
   target: EventTarget,

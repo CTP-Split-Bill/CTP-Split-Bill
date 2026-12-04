@@ -1,15 +1,14 @@
-// The receipt's five steps and their states, derived from receipt detail
+// The receipt's four steps and their states, derived from receipt detail
 // (docs/specs/receipts/flow.md, "Steps"). Pure, with no database import, so
 // the server guard and the client step bar share one rule set.
 
-export const STEP_KEYS = ["scan", "items", "participants", "picks", "finalize"] as const;
+export const STEP_KEYS = ["scan", "items", "assign", "finalize"] as const;
 export type StepKey = (typeof STEP_KEYS)[number];
 
 export const STEP_LABELS: Record<StepKey, string> = {
   scan: "Scan",
   items: "Items",
-  participants: "People",
-  picks: "Picks",
+  assign: "Assign",
   finalize: "Finalize",
 };
 
@@ -58,17 +57,19 @@ export function receiptSteps(receipt: StepReceipt): Step[] {
 
   const scanDone = receipt.parseStatus === "SUCCEEDED" || (receipt.parseStatus === "FAILED" && reviewed);
   const itemsDone = scanFinished && reviewed;
-  const peopleDone = itemsDone && others > 0;
-  const picksDone = peopleDone && itemsCovered(receipt);
+  const assignDone = itemsDone && others > 0 && itemsCovered(receipt);
 
   const rules: Record<StepKey, { available: boolean; done: boolean; reason: string }> = {
     scan: { available: true, done: scanDone, reason: "" },
     // Items opens once the scan finishes either way, so a failed scan can be
     // entered by hand before Scan counts as done.
     items: { available: scanFinished, done: itemsDone, reason: "Wait for the scan to finish" },
-    participants: { available: itemsDone, done: peopleDone, reason: "Review the items first" },
-    picks: { available: peopleDone, done: picksDone, reason: "Add someone besides you" },
-    finalize: { available: picksDone, done: finalized, reason: "Assign every item" },
+    assign: { available: itemsDone, done: assignDone, reason: "Review the items first" },
+    finalize: {
+      available: assignDone,
+      done: finalized,
+      reason: others > 0 ? "Assign every item" : "Add someone besides you",
+    },
   };
 
   return STEP_KEYS.map((key) => {

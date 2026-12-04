@@ -110,7 +110,7 @@ describe("GET /api/receipts/summary", () => {
     expect((await read()).nextStep).toBe("items");
     await prisma.receipt.update({ where: { id }, data: { reviewedAt: new Date(), organizerParticipantId: "summary-steps-me" } });
     await prisma.receiptItem.create({ data: { receiptId: id, lineNumber: 1, name: "Ramen", totalPrice: "12.00" } });
-    expect((await read()).nextStep).toBe("picks");
+    expect((await read()).nextStep).toBe("assign");
     await prisma.receiptItem.updateMany({ where: { receiptId: id }, data: { assignedParticipantId: "summary-steps-guest" } });
     expect((await read()).nextStep).toBe("finalize");
     await prisma.receipt.update({ where: { id }, data: {
@@ -119,7 +119,7 @@ describe("GET /api/receipts/summary", () => {
     expect((await read()).nextStep).toBeNull();
   });
 
-  it("asks for people when the organizer is the only participant", async () => {
+  it("lands an organizer-only receipt on Assign, with one participant to word it", async () => {
     await prisma.receipt.create({ data: {
       id: "summary-alone", ownerId: "summary-owner", title: "Alone", imageBlobName: "summary/alone.jpg",
       imageContentType: "image/jpeg", status: "DRAFT", parseStatus: "SUCCEEDED", reviewedAt: new Date(),
@@ -127,7 +127,8 @@ describe("GET /api/receipts/summary", () => {
     } });
     await prisma.receipt.update({ where: { id: "summary-alone" }, data: { organizerParticipantId: "summary-alone-me" } });
     const alone = (await (await request()).json()).find((r: { id: string }) => r.id === "summary-alone");
-    expect(alone.nextStep).toBe("participants");
+    expect(alone.nextStep).toBe("assign");
+    expect(alone.participantCount).toBe(1);
   });
 
   it("reports picks progress without counting the organizer", async () => {

@@ -129,11 +129,11 @@ describe("receiptStatus", () => {
   it.each([
     { patch: { nextStep: "scan" }, status: "Next: check the scan" },
     { patch: { nextStep: "items" }, status: "Next: check items" },
-    { patch: { nextStep: "participants" }, status: "Next: add people" },
-    { patch: { nextStep: "picks" }, status: "Next: assign items" },
-    { patch: { nextStep: "picks", picks: { open: false, done: 0, total: 3 } }, status: "Next: assign items" },
-    { patch: { nextStep: "picks", picks: { open: false, done: 2, total: 3 } }, status: "Next: assign items · 2 of 3 done" },
-    { patch: { nextStep: "picks", picks: { open: true, done: 2, total: 3 } }, status: "Picks open · 2 of 3 done" },
+    { patch: { nextStep: "assign", participantCount: 1 }, status: "Next: add people" },
+    { patch: { nextStep: "assign" }, status: "Next: assign items" },
+    { patch: { nextStep: "assign", picks: { open: false, done: 0, total: 3 } }, status: "Next: assign items" },
+    { patch: { nextStep: "assign", picks: { open: false, done: 2, total: 3 } }, status: "Next: assign items · 2 of 3 done" },
+    { patch: { nextStep: "assign", picks: { open: true, done: 2, total: 3 } }, status: "Picks open · 2 of 3 done" },
     { patch: { nextStep: "finalize", picks: { open: true, done: 3, total: 3 } }, status: "Picks open · 3 of 3 done" },
     { patch: { nextStep: "finalize" }, status: "Next: finalize" },
     { patch: finalized(2, "48.20"), status: "2 still owe · $48.20 left" },
@@ -163,7 +163,7 @@ describe("toBillRowProps and rowLabel", () => {
   });
 
   it("reads the status separator as a comma", () => {
-    const row = toBillRowProps(summary({ nextStep: "picks", picks: { open: true, done: 2, total: 3 } }));
+    const row = toBillRowProps(summary({ nextStep: "assign", picks: { open: true, done: 2, total: 3 } }));
     expect(rowLabel(row)).toBe("Noodle Bar, $12.50, Picks open, 2 of 3 done");
   });
 });

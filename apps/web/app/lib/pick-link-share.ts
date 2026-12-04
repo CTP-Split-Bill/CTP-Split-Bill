@@ -1,5 +1,5 @@
 // Builds the message and the sms:/mailto: hrefs the organizer sends a pick
-// link with (docs/specs/receipts/participants-screen.md, "Pick links").
+// link with (docs/specs/bills/split-screen.md, "A person's sheet").
 // The app sends nothing itself; these hand off to the organizer's own apps.
 
 export const PICK_LINK_EMAIL_SUBJECT = "Split Bill";

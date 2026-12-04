@@ -57,7 +57,7 @@ function noPrivateData(value: unknown) {
     if (Array.isArray(v)) v.forEach(walk);
     else if (v && typeof v === "object") {
       for (const [key, child] of Object.entries(v)) {
-        expect(["phone", "email", "ownerId", "groupTokenHash", "pickTokenHash", "imageBlobName", "extraction", "parseError"]).not.toContain(key);
+        expect(["phone", "email", "ownerId", "groupTokenHash", "groupTokenCiphertext", "pickTokenHash", "imageBlobName", "extraction", "parseError"]).not.toContain(key);
         walk(child);
       }
     }
@@ -164,6 +164,85 @@ describe("owner group-link management", () => {
     expect(mutation).not.toHaveProperty("groupTokenHash");
     await revoke(d.receipt.id);
     expect(await (await readDetail()).json()).toMatchObject({ hasGroupLink: false });
+  });
+});
+
+describe("owner group-link redisplay (ADR-0021)", () => {
+  const show = (id: string) => owner.GET(request(`/api/receipts/${id}/group-link`), receiptParams(id));
+  const shown = async (id: string) => {
+    const res = await show(id);
+    expect(res.status).toBe(200);
+    expect(res.headers.get("Cache-Control")).toBe("no-store");
+    return (await res.json()).url as string | null;
+  };
+  beforeEach(() => {
+    vi.stubEnv("AUTH_SECRET", "test-secret-for-group-links");
+    return () => vi.unstubAllEnvs();
+  });
+
+  it("shows the live link again, follows a rotation, and shows null after revoke", async () => {
+    expect(await shown(d.receipt.id)).toBeNull();
+    const first = await groupToken(d.receipt.id);
+    expect(await shown(d.receipt.id)).toBe(`http://test/g/${first}`);
+    const second = await groupToken(d.receipt.id);
+    expect(await shown(d.receipt.id)).toBe(`http://test/g/${second}`);
+    await revoke(d.receipt.id);
+    expect(await shown(d.receipt.id)).toBeNull();
+    expect(await receiptRow(d.receipt.id)).toMatchObject({ groupTokenHash: null, groupTokenCiphertext: null });
+  });
+
+  it("stores only a sealed value, never the token itself", async () => {
+    const token = await groupToken(d.receipt.id);
+    const row = await receiptRow(d.receipt.id);
+    expect(row.groupTokenCiphertext).toMatch(/^v1\.[A-Za-z0-9_-]+$/);
+    expect(row.groupTokenCiphertext).not.toContain(token);
+    expect(JSON.stringify(row)).not.toContain(token);
+  });
+
+  it("shows null when the sealed value won't open: another secret, another receipt, or a stale hash", async () => {
+    await groupToken(d.receipt.id);
+    vi.stubEnv("AUTH_SECRET", "a-different-secret");
+    expect(await shown(d.receipt.id)).toBeNull();
+    vi.stubEnv("AUTH_SECRET", "test-secret-for-group-links");
+    // Moved onto another receipt, the receipt id no longer matches.
+    const other = await draft();
+    const { groupTokenHash, groupTokenCiphertext } = await receiptRow(d.receipt.id);
+    await prisma.receipt.update({ where: { id: d.receipt.id }, data: { groupTokenHash: null, groupTokenCiphertext: null } });
+    await prisma.receipt.update({ where: { id: other.receipt.id }, data: { groupTokenHash, groupTokenCiphertext } });
+    expect((await receiptRow(other.receipt.id)).groupTokenCiphertext).toBe(groupTokenCiphertext);
+    expect(await shown(other.receipt.id)).toBeNull();
+    await prisma.receipt.update({ where: { id: other.receipt.id }, data: { groupTokenHash: null, groupTokenCiphertext: null } });
+    await prisma.receipt.update({ where: { id: d.receipt.id }, data: { groupTokenHash, groupTokenCiphertext } });
+    expect(await shown(d.receipt.id)).not.toBeNull();
+    // A hash that no longer matches the sealed token.
+    await prisma.receipt.update({ where: { id: d.receipt.id }, data: { groupTokenHash: hash("something-else") } });
+    expect(await shown(d.receipt.id)).toBeNull();
+  });
+
+  it("issues a working link without AUTH_SECRET, but stores nothing to show again", async () => {
+    vi.stubEnv("AUTH_SECRET", "");
+    const token = await groupToken(d.receipt.id);
+    expect((await read(token)).status).toBe(200);
+    expect((await receiptRow(d.receipt.id)).groupTokenCiphertext).toBeNull();
+    expect(await shown(d.receipt.id)).toBeNull();
+  });
+
+  it("is the owner's only: 404 for someone else or an unknown receipt, 401 without a user", async () => {
+    await groupToken(d.receipt.id);
+    identity.userId = "groups-other";
+    expect((await show(d.receipt.id)).status).toBe(404);
+    identity.userId = "groups-owner";
+    expect((await show("missing")).status).toBe(404);
+    identity.userId = "";
+    expect((await show(d.receipt.id)).status).toBe(401);
+  });
+
+  it("never puts the sealed value in receipt detail", async () => {
+    await groupToken(d.receipt.id);
+    const sealed = (await receiptRow(d.receipt.id)).groupTokenCiphertext!;
+    const body = await (await detail.GET(request(`/api/receipts/${d.receipt.id}`), receiptParams(d.receipt.id))).json();
+    expect(body).not.toHaveProperty("groupTokenCiphertext");
+    expect(JSON.stringify(body)).not.toContain(sealed);
   });
 });
 

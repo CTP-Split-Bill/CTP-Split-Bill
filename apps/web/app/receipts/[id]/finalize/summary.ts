@@ -3,7 +3,7 @@
 // no database import, so it is unit-tested directly.
 import { personItems } from "@project/domain/allocate";
 import { formatDate } from "../../../lib/format";
-import { PERSON_COLORS, initialOf } from "../picks/picks-form";
+import { PERSON_COLORS, initialOf } from "../assign/picks-form";
 
 // discount is the person's share of the receipt discount, formatted as a
 // negative amount ("-$2.50").

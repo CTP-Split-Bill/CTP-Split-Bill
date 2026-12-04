@@ -7,6 +7,7 @@ import { prisma } from "@project/db";
 import { ApiError } from "./errors";
 import {
   lockEditableReceipt,
+  lockOwnedDraft,
   receiptScope,
   requireReceiptUser,
 } from "./receipt-access";
@@ -173,6 +174,62 @@ export async function replaceReceiptParticipants(
 
     // Names, phones and emails don't change what was reviewed, so reviewedAt is kept.
     // Removed participants' pick-token hashes went with their rows: the link is revoked.
+    return presentReceipt(await tx.receipt.findFirstOrThrow({ where: scope, select: receiptDetail }));
+  });
+}
+
+// One person appended to the roster (ADR-0020). Same field rules as the PUT.
+export const AddParticipant = z
+  .object({
+    displayName: z.string().max(200).optional(),
+    phone: z.string().max(32).optional(),
+    email: z.string().max(320).optional(),
+  })
+  .superRefine((p, ctx) => {
+    if (p.displayName !== undefined && p.displayName.trim().length > 50) {
+      ctx.addIssue({ code: "custom", path: ["displayName"], message: "Name must be 50 characters or fewer" });
+    }
+    if (p.phone !== undefined && p.phone.trim() !== "" && normalizePhone(p.phone) === null) {
+      ctx.addIssue({ code: "custom", path: ["phone"], message: "Enter a valid phone number" });
+    }
+    if (p.email !== undefined && p.email.trim() !== "" && normalizeEmail(p.email) === null) {
+      ctx.addIssue({ code: "custom", path: ["email"], message: "Enter a valid email address" });
+    }
+  });
+export type AddParticipantInput = z.infer<typeof AddParticipant>;
+
+const MAX_PARTICIPANTS = 50;
+
+// Appends one person in either picking mode, with no expected revision: an
+// append renames, reorders and removes no one and touches no item, pick or
+// done state, so it can't undo a guest's picks or an owner's fix (ADR-0020).
+export async function addReceiptParticipant(userId: string, receiptId: string, input: AddParticipantInput) {
+  await requireReceiptUser(userId);
+  const scope = receiptScope(userId, receiptId);
+  return prisma.$transaction(async (tx) => {
+    // Advances the revision so polling screens see the new person.
+    await lockOwnedDraft(tx, userId, receiptId, true);
+    const receipt = await tx.receipt.findFirstOrThrow({
+      where: scope,
+      select: { organizerParticipantId: true, participants: { select: { id: true, joinedAt: true } } },
+    });
+    if (receipt.participants.length >= MAX_PARTICIPANTS) {
+      throw new ApiError("CONFLICT", "A receipt can have at most 50 people", 409);
+    }
+    const guests = receipt.participants.filter((p) => p.id !== receipt.organizerParticipantId).length;
+    // Last in display order even if a roster save wrote joinedAt ahead of now.
+    const latest = Math.max(Date.now(), ...receipt.participants.map((p) => p.joinedAt.getTime() + 1));
+    const contact = (value: string | undefined, normalize: (v: string) => string | null) =>
+      value === undefined || value.trim() === "" ? null : normalize(value);
+    await tx.participant.create({
+      data: {
+        receiptId,
+        displayName: input.displayName?.trim() || `Guest ${guests + 1}`,
+        phone: contact(input.phone, normalizePhone),
+        email: contact(input.email, normalizeEmail),
+        joinedAt: new Date(latest),
+      },
+    });
     return presentReceipt(await tx.receipt.findFirstOrThrow({ where: scope, select: receiptDetail }));
   });
 }

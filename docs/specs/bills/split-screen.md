@@ -53,7 +53,7 @@ saves without a guest's pick undoing the fix (ADR-0017).
 - apps/web/app/globals.css: the six `--color-person-*` avatar fills
   (docs/specs/components.md, "Design tokens").
 - apps/web/app/lib/link-guard.ts and
-  apps/web/app/receipts/[id]/participants/leave-guard.ts: reused for unsaved
+  apps/web/app/lib/leave-guard.ts: reused for unsaved
   edits.
 - apps/web/tests/picks-screen.test.ts, apps/web/tests/use-receipt-refresh.test.ts
   and packages/domain/tests/allocate.test.ts.
@@ -402,14 +402,16 @@ created through the app, where the organizer is Demo User.
   so far rule), the save plan for each mode change and assignment change
   (requests, order, the roster PUT last after a removal, and nothing sent
   when nothing changed), moving the draft onto an add's revision (and the
-  409 when the add's revision isn't the next one), the contact checks, the
-  share card's states (no link, link, unreadable link, editing, finalized),
-  the person sheet in each mode, the organizer's
+  409 when the add's revision isn't the next one), the share card's states
+  (no link, loading, link, unreadable link, editing), the organizer's
   toggle set, and static renders of picking open, editing, EVEN and
   finalized, the selected person's card state and Select all / Deselect
   all in the draft. Against PGlite, it saves generated drafts through the real
   routes until the plan is empty, and checks the board's amounts equal
-  previewReceipt's, including EVEN. use-receipt-refresh.test.ts covers the
+  previewReceipt's, including EVEN, and saves a removal and a rename through
+  the roster PUT. person-sheet.test.ts covers the contact checks, the
+  pick-link message and hrefs, the leave guard, the add form, and the person
+  sheet in each mode. use-receipt-refresh.test.ts covers the
   5 s interval, no reads while hidden, a read on focus, one read in flight
   at most, handing over state only on a revision, mode, link or done change, stopping,
   and the 401, 404 and failure paths. allocate.test.ts covers owed amounts,

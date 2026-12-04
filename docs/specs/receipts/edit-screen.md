@@ -23,7 +23,7 @@ filling totals has to be quick, especially on a phone.
 - apps/web/app/components/ui/table.tsx: shadcn's `Table` primitive
   (`Table`, `TableHeader`, `TableBody`, `TableRow`, `TableHead`,
   `TableCell`), written by hand from the template; no new dependency.
-- apps/web/app/receipts/[id]/participants/leave-guard.ts: reused for the
+- apps/web/app/lib/leave-guard.ts: reused for the
   unsaved-changes prompt.
 - apps/web/app/lib/link-guard.ts: holds in-app link clicks while there are
   unsaved changes.

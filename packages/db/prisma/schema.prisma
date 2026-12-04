@@ -125,6 +125,8 @@ model Receipt {
   picksOpenedAt DateTime? @map("picks_opened_at")
   // Shared roster/claim credential (ADR-0017); raw tokens are never stored.
   groupTokenHash String? @unique @map("group_token_hash")
+  // The same token, AES-256-GCM sealed for the owner's screen only (ADR-0021).
+  groupTokenCiphertext String? @map("group_token_ciphertext")
   // The organizer's own roster row (ADR-0018); null on receipts created before it.
   organizerParticipantId String?      @map("organizer_participant_id")
   organizerParticipant   Participant? @relation("ReceiptOrganizer", fields: [id, organizerParticipantId], references: [receiptId, id], onDelete: Restrict, onUpdate: NoAction)

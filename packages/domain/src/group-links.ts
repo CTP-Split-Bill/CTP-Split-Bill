@@ -6,30 +6,51 @@ import { ApiError } from "./errors";
 import { receiptScope, requireReceiptUser } from "./receipt-access";
 import { hashGuestToken, linkNotFound, newGuestToken, requireGuestToken } from "./guest-tokens";
 import { guestReceiptSelect, presentGuestReceipt } from "./guest-receipt";
+import { openGroupToken, sealGroupToken } from "./group-link-crypto";
 
 function groupScope(token: string) {
   requireGuestToken(token);
   return { groupTokenHash: hashGuestToken(token), deletedAt: null, parseStatus: { not: "PARSING" as const } };
 }
 
-async function setGroupLink(userId: string, receiptId: string, groupTokenHash: string | null) {
+async function setGroupLink(userId: string, receiptId: string, token: string | null) {
   await requireReceiptUser(userId);
   // A single owner-scoped UPDATE holds the receipt row lock through commit,
   // including after finalize. Claims wait and recheck this hash under that lock.
+  // The hash and the sealed token change together (ADR-0021).
   const updated = await prisma.receipt.updateMany({
-    where: receiptScope(userId, receiptId), data: { groupTokenHash },
+    where: receiptScope(userId, receiptId),
+    data: {
+      groupTokenHash: token === null ? null : hashGuestToken(token),
+      groupTokenCiphertext: token === null ? null : sealGroupToken(token, receiptId),
+    },
   });
   if (updated.count !== 1) throw new ApiError("NOT_FOUND", "Receipt not found", 404);
 }
 
 export async function issueGroupLink(userId: string, receiptId: string): Promise<string> {
   const token = newGuestToken();
-  await setGroupLink(userId, receiptId, hashGuestToken(token));
+  await setGroupLink(userId, receiptId, token);
   return token;
 }
 
 export async function revokeGroupLink(userId: string, receiptId: string): Promise<void> {
   await setGroupLink(userId, receiptId, null);
+}
+
+// The owner's current group token, or null when there is none or it can't be
+// shown again (issued before it was stored, or sealed under another key).
+export async function readGroupLink(userId: string, receiptId: string): Promise<string | null> {
+  await requireReceiptUser(userId);
+  const receipt = await prisma.receipt.findFirst({
+    where: receiptScope(userId, receiptId),
+    select: { groupTokenHash: true, groupTokenCiphertext: true },
+  });
+  if (!receipt) throw new ApiError("NOT_FOUND", "Receipt not found", 404);
+  if (!receipt.groupTokenHash || !receipt.groupTokenCiphertext) return null;
+  const token = openGroupToken(receipt.groupTokenCiphertext, receiptId);
+  // A token that opens but no longer matches the hash is never shown.
+  return token !== null && hashGuestToken(token) === receipt.groupTokenHash ? token : null;
 }
 
 const groupReceiptSelect = {

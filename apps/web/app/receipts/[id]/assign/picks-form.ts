@@ -1,13 +1,17 @@
-// Picks board model (docs/specs/bills/split-screen.md): the board built from
-// receipt detail, the editing draft, coverage, readiness, running totals
-// formatted for display, and the save plan. Pure: no React, no fetch.
+// Assign board model (docs/specs/bills/split-screen.md): the board built from
+// receipt detail, the editing draft (who had what, and the roster's edits and
+// removals), coverage, readiness, running totals formatted for display, and
+// the save plan. Pure: no React, no fetch.
 import { boardTotals } from "@project/domain/allocate";
+import { normalizeEmail, normalizePhone } from "@project/domain/contact";
 
 type Money = { toString(): string } | string | null;
 
 export type BoardPerson = {
   id: string;
   name: string;
+  phone: string | null;
+  email: string | null;
   joinedAt: string;
   hasPickLink: boolean;
   done: boolean;
@@ -22,6 +26,8 @@ export type BoardReceipt = {
   revision: number;
   finalized: boolean;
   pickingOpen: boolean;
+  merchantName: string | null;
+  hasGroupLink: boolean;
   splitMode: SplitMode;
   subtotal: string | null;
   discount: string | null;
@@ -44,6 +50,8 @@ export function toBoardReceipt(
     revision: number;
     status: string;
     picksOpenedAt: Date | string | null;
+    merchantName?: string | null;
+    hasGroupLink?: boolean;
     splitMode: string;
     subtotal: Money;
     discount?: Money;
@@ -54,6 +62,8 @@ export function toBoardReceipt(
     participants: {
       id: string;
       displayName: string;
+      phone?: string | null;
+      email?: string | null;
       joinedAt: Date | string;
       hasPickLink: boolean;
       picksSubmittedAt: Date | string | null;
@@ -76,6 +86,8 @@ export function toBoardReceipt(
     .map((p) => ({
       id: p.id,
       name: p.displayName,
+      phone: p.phone ?? null,
+      email: p.email ?? null,
       joinedAt: iso(p.joinedAt)!,
       hasPickLink: p.hasPickLink,
       done: p.picksSubmittedAt !== null,
@@ -85,6 +97,8 @@ export function toBoardReceipt(
     revision: r.revision,
     finalized: r.status === "FINALIZED",
     pickingOpen: r.status === "DRAFT" && r.picksOpenedAt !== null,
+    merchantName: r.merchantName ?? null,
+    hasGroupLink: r.hasGroupLink ?? false,
     splitMode: (["EVEN", "ITEMIZED", "SHARED_ITEMS"].includes(r.splitMode) ? r.splitMode : "ITEMIZED") as SplitMode,
     subtotal: money(r.subtotal),
     discount: money(r.discount ?? null),
@@ -112,13 +126,50 @@ export function toBoardReceipt(
 
 export type SplitChoice = "EVEN" | "BY_ITEM";
 
-export type Draft = { split: SplitChoice; people: Record<string, string[]> };
+// One person as the draft would save them. Blank name is sent as is; the API
+// turns it into "Guest N" (or "You" for the organizer).
+export type RosterEntry = { id: string; name: string; phone: string; email: string };
+
+export type Draft = { split: SplitChoice; people: Record<string, string[]>; roster: RosterEntry[] };
+
+const rosterOf = (receipt: BoardReceipt): RosterEntry[] =>
+  receipt.people.map((p) => ({ id: p.id, name: p.name, phone: p.phone ?? "", email: p.email ?? "" }));
 
 export function draftFrom(receipt: BoardReceipt): Draft {
   return {
     split: receipt.splitMode === "EVEN" ? "EVEN" : "BY_ITEM",
     people: Object.fromEntries(receipt.items.map((item) => [item.id, receipt.splitMode === "EVEN" ? [] : item.people])),
+    roster: rosterOf(receipt),
   };
+}
+
+// ---- Roster edits in the draft ----
+
+export function editPerson(draft: Draft, entry: RosterEntry): Draft {
+  return { ...draft, roster: draft.roster.map((r) => (r.id === entry.id ? entry : r)) };
+}
+
+// Removing someone also takes them off every item, so the save plan unassigns
+// them before the roster PUT that removes them.
+export function removePerson(draft: Draft, personId: string): Draft {
+  return {
+    ...draft,
+    roster: draft.roster.filter((r) => r.id !== personId),
+    people: Object.fromEntries(Object.entries(draft.people).map(([item, ids]) => [item, ids.filter((id) => id !== personId)])),
+  };
+}
+
+// After an add (ADR-0020): the draft keeps every unsaved change when the add
+// was the only thing that landed, i.e. its revision is the next one; anyone new
+// joins the end of the draft's roster. Null means something else changed too,
+// and the board asks for a reload.
+export function draftAfterAdd(before: BoardReceipt, draft: Draft, after: BoardReceipt): Draft | null {
+  if (after.revision !== before.revision + 1) return null;
+  const known = new Set(before.people.map((p) => p.id));
+  const added = rosterOf(after).filter((r) => !known.has(r.id));
+  const people = { ...draft.people };
+  for (const item of after.items) people[item.id] ??= [];
+  return { ...draft, people, roster: [...draft.roster, ...added] };
 }
 
 // The roster order, so a chip list and a request body never depend on the
@@ -145,8 +196,16 @@ export function draftMode(receipt: BoardReceipt, draft: Draft): SplitMode {
 // The board as the draft would save it, for chips and totals.
 export function applyDraft(receipt: BoardReceipt, draft: Draft): BoardReceipt {
   const splitMode = draftMode(receipt, draft);
+  const entries = new Map(draft.roster.map((r) => [r.id, r]));
   return {
     ...receipt,
+    // Removed people drop out; edited names show as typed (blank as saved).
+    people: receipt.people
+      .filter((p) => entries.has(p.id))
+      .map((p) => {
+        const e = entries.get(p.id)!;
+        return { ...p, name: e.name.trim() || p.name, phone: e.phone.trim() || null, email: e.email.trim() || null };
+      }),
     splitMode,
     items: receipt.items.map((item) => ({
       ...item,
@@ -160,7 +219,49 @@ export function applyDraft(receipt: BoardReceipt, draft: Draft): BoardReceipt {
 export type SaveStep =
   | { kind: "mode"; body: { expectedRevision: number; splitMode: SplitMode } }
   | { kind: "shared"; body: { expectedRevision: number; allocations: { itemId: string; participantIds: string[] }[] } }
-  | { kind: "assignments"; body: { expectedRevision: number; assignments: { itemId: string; participantId: string }[] } };
+  | { kind: "assignments"; body: { expectedRevision: number; assignments: { itemId: string; participantId: string }[] } }
+  | {
+      kind: "roster";
+      body: { expectedRevision: number; participants: { id: string; displayName: string; phone: string; email: string }[] };
+    };
+
+// A draft entry as the API would store it: trimmed name, blank as "Guest N"
+// (or "You"), and phone and email normalized, so a saved draft compares equal.
+function asStored(draft: Draft, organizerId: string | null): RosterEntry[] {
+  let guest = 0;
+  return draft.roster.map((r) => {
+    const organizer = r.id === organizerId;
+    if (!organizer) guest += 1;
+    const phone = r.phone.trim() === "" ? "" : (normalizePhone(r.phone) ?? r.phone);
+    const email = r.email.trim() === "" ? "" : (normalizeEmail(r.email) ?? r.email);
+    return { id: r.id, name: r.name.trim() || (organizer ? "You" : `Guest ${guest}`), phone, email };
+  });
+}
+
+function rosterChanged(saved: BoardReceipt, draft: Draft): boolean {
+  const have = rosterOf(saved);
+  const want = asStored(draft, saved.organizerId);
+  return (
+    have.length !== want.length ||
+    want.some((r, i) => {
+      const h = have[i]!;
+      return r.id !== h.id || r.name !== h.name || r.phone !== h.phone || r.email !== h.email;
+    })
+  );
+}
+
+// Last in the plan: the API refuses to remove someone who still has items,
+// and the steps before it have taken theirs away.
+function rosterStep(saved: BoardReceipt, draft: Draft): SaveStep | null {
+  if (!rosterChanged(saved, draft)) return null;
+  return {
+    kind: "roster",
+    body: {
+      expectedRevision: saved.revision,
+      participants: draft.roster.map((r) => ({ id: r.id, displayName: r.name, phone: r.phone, email: r.email })),
+    },
+  };
+}
 
 const key = (pairs: [string, string[]][]) =>
   JSON.stringify([...pairs].sort(([a], [b]) => (a < b ? -1 : a > b ? 1 : 0)));
@@ -173,7 +274,7 @@ export function nextSaveStep(saved: BoardReceipt, draft: Draft): SaveStep | null
   const target = draftMode(saved, draft);
   const expectedRevision = saved.revision;
   if (target !== saved.splitMode) return { kind: "mode", body: { expectedRevision, splitMode: target } };
-  if (target === "EVEN") return null;
+  if (target === "EVEN") return rosterStep(saved, draft);
 
   const want = applyDraft(saved, draft).items;
   if (target === "SHARED_ITEMS") {
@@ -194,7 +295,7 @@ export function nextSaveStep(saved: BoardReceipt, draft: Draft): SaveStep | null
       body: { expectedRevision, assignments: wantOne.map(([itemId, [participantId]]) => ({ itemId, participantId })) },
     };
   }
-  return null;
+  return rosterStep(saved, draft);
 }
 
 export function isDirty(saved: BoardReceipt, draft: Draft): boolean {
@@ -204,6 +305,7 @@ export function isDirty(saved: BoardReceipt, draft: Draft): boolean {
 export function saveStepPath(receiptId: string, step: SaveStep): { path: string; method: "PATCH" | "PUT" } {
   const base = `/api/receipts/${encodeURIComponent(receiptId)}`;
   if (step.kind === "mode") return { path: base, method: "PATCH" };
+  if (step.kind === "roster") return { path: `${base}/participants`, method: "PUT" };
   if (step.kind === "shared") return { path: `${base}/shared-allocations`, method: "PUT" };
   return { path: `${base}/assignments`, method: "PUT" };
 }
