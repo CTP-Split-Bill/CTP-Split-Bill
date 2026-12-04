@@ -121,6 +121,12 @@ and nowhere else.
 
 Spacing, type scale, and shadow use Tailwind's defaults.
 
+Motion a page reuses is a token too: an `--animate-*` entry in the same
+`@theme` block, named for the move it makes and carrying its own duration,
+easing and delay, with the keyframes beside it. Every element that wears one
+also answers `motion-reduce`. The landing's entry sequence is the set of them
+(bills/list-screen.md, "Entry sequence").
+
 ### Fonts
 
 Clash Display and Satoshi are declared as `@font-face` rules in `globals.css`
