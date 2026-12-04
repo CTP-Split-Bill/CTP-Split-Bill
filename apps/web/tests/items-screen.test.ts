@@ -48,7 +48,7 @@ describe("row keys", () => {
   it("never collide between the server's saved rows and rows added in the browser", async () => {
     // Two separate copies of the module, like the server render and the
     // browser bundle, each with its own counter.
-    const server = form.toEditorReceipt(detail({ items: [{ name: "A", quantity: "1", totalPrice: "1" }, { name: "B", quantity: "1", totalPrice: "2" }] }));
+    const server = form.toEditorReceipt(detail({ items: [{ name: "A", quantity: "1", unitPrice: "1", totalPrice: "1" }, { name: "B", quantity: "1", unitPrice: "2", totalPrice: "2" }] }));
     vi.resetModules();
     const browser = await import("../app/receipts/[id]/items/receipt-form");
     const added = [browser.newRowKey(), browser.newRowKey(), browser.newRowKey()];
@@ -350,9 +350,6 @@ describe("Save and Confirm requests", () => {
     expect(form.savePlan(saved, saved, false, false)).toEqual({ items: false, patch: null });
   });
 
-  // A scan stores items without quantity or unit price. The form shows them
-  // as complete, so Confirm used to send only the PATCH and the server
-  // rejected the stored items (docs/postmortems/2026-11-confirm-scanned-items.md).
   it("flags saved items that have no quantity or unit price", () => {
     const scanned = { name: "Taco", quantity: null, unitPrice: null, totalPrice: "3.49" };
     const typed = { name: "Taco", quantity: "1", unitPrice: "3.49", totalPrice: "3.49" };

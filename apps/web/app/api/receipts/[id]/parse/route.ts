@@ -2,14 +2,31 @@ import { currentUserId } from "@project/auth";
 import { revalidatePath } from "next/cache";
 import { log } from "@project/log";
 import {
-  ApiError, apiError, invalidInput, ParseReceipt, requireReceiptUser, toApiError,
+  ApiError, apiError, invalidInput, ParseReceipt, parseReceiptExtraction, requireReceiptUser, toApiError,
   startReceiptParsing, completeReceiptParsing, failReceiptParsing,
 } from "@project/domain";
-import { downloadAttachment, recognizeReceipt } from "@project/services";
+import { downloadAttachment, parseReceiptWithVision } from "@project/services";
 
 export const dynamic = "force-dynamic";
 export const runtime = "nodejs";
 export const maxDuration = 90;
+
+function safeVisionFailure(error: unknown) {
+  const value = error as {
+    status?: unknown; code?: unknown; param?: unknown; type?: unknown;
+    error?: { message?: unknown };
+  } | null;
+  const message = typeof value?.error?.message === "string"
+    ? value.error.message
+    : error instanceof Error ? error.message : "Unknown vision API error";
+  return {
+    status: typeof value?.status === "number" ? value.status : undefined,
+    code: typeof value?.code === "string" ? value.code.slice(0, 100) : undefined,
+    param: typeof value?.param === "string" ? value.param.slice(0, 100) : undefined,
+    type: typeof value?.type === "string" ? value.type.slice(0, 100) : undefined,
+    message: message.replace(/Bearer\s+\S+/gi, "Bearer [redacted]").replace(/sk-[A-Za-z0-9_-]+/g, "[redacted]").slice(0, 500),
+  };
+}
 
 export async function POST(req: Request, { params }: { params: Promise<{ id: string }> }) {
   try {
@@ -27,10 +44,14 @@ export async function POST(req: Request, { params }: { params: Promise<{ id: str
         throw new ApiError("INTERNAL", "Image storage is unavailable; try again later", 503);
       });
       if (!image) throw new ApiError("NOT_FOUND", "Receipt image not found", 404);
-      const text = await recognizeReceipt(image.data).catch(() => {
-        throw new ApiError("INTERNAL", "Receipt OCR is unavailable; try again later", 503);
-      });
-      receipt = await completeReceiptParsing(me, id, attempt.revision, text);
+      
+      const extraction = await parseReceiptWithVision(image.data, image.contentType).catch((error) => {
+        log.warn({ receiptId: id, parser: "vision", ...safeVisionFailure(error) }, "vision receipt parsing failed.");
+          throw new ApiError("INTERNAL", "Receipt parsing is unavailable; try again later", 503);
+        });
+
+      const input = parseReceiptExtraction(extraction);
+      receipt = await completeReceiptParsing(me, id, attempt.revision, input);
     } catch (error) {
       // Failure recording is guarded too: an expired attempt cannot touch a retry.
       await failReceiptParsing(me, id, attempt.revision).catch(() => {

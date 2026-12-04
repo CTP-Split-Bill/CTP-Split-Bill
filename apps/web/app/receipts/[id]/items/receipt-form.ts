@@ -24,9 +24,9 @@ export type EditorReceipt = {
   status: string;
   pickingOpen: boolean;
   reviewed: boolean;
-  // A saved item has no quantity or unit price (a scan leaves them empty
-  // when the receipt doesn't print them). The form shows Qty 1 and derives
-  // the unit price, so the rows look complete; Confirm must still send them.
+  // A scan may leave quantity or unit price missing. The form displays a
+  // default quantity and derives unit price from the line total, so the rows
+  // can look complete even though Confirm must still send them.
   itemsIncomplete: boolean;
   form: ReceiptForm;
 };
@@ -438,9 +438,8 @@ export type SavePlan = {
   patch: Record<string, string | null | boolean> | null;
 };
 
-// Confirm also sends unchanged items when the saved ones are incomplete:
-// the server checks the stored items, not what the form shows. Required, not
-// defaulted, so a caller can't drop it and quietly bring the 400 back.
+// Confirm resends unchanged incomplete items because the server validates
+// stored values, not the defaults displayed by the form.
 export function savePlan(form: ReceiptForm, saved: ReceiptForm, confirm: boolean, itemsIncomplete: boolean): SavePlan {
   const fields: Record<string, string | null | boolean> = changedFields(form, saved);
   if (confirm) fields.reviewConfirmed = true;

@@ -1,0 +1,1 @@
+{"merchantName":null,"address":null,"purchasedAt":null,"subtotal":"23.95","tax":"1.59","tip":null,"total":"25.54","handwrittenTip":null,"handwrittenTotal":null,"items":[{"name":"Hickory-Bbq Burger","quantity":"1","unitPrice":null,"totalPrice":"20.00"},{"name":"Coke","quantity":"1","unitPrice":null,"totalPrice":"3.95"}]}

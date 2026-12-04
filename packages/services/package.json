@@ -14,8 +14,8 @@
     "@azure/storage-blob": "^12.26.0",
     "@azure/storage-queue": "^12.25.0",
     "@project/log": "workspace:*",
-    "pg": "^8.13.0",
-    "tesseract.js": "7.0.0"
+    "openai": "^7.65.0",
+    "pg": "^8.13.0"
   },
   "devDependencies": {
     "@types/pg": "^8.11.0",

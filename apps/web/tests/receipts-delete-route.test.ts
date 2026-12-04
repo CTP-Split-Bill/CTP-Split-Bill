@@ -221,15 +221,22 @@ describe("receipt DELETE", () => {
     expect(await prisma.bill.findUniqueOrThrow({ where: { id: bill.id } })).toEqual(bill);
   });
 
-  it("rejects an OCR completion after deletion without changing stored data", async () => {
-    await prisma.receipt.update({ where: { id: receiptId }, data: { parseStatus: "PARSING" } });
-    expect((await remove()).status).toBe(204);
-    const before = await snapshot();
-    await expect(completeReceiptParsing(identity.userId, receiptId, before.revision,
-      "Merchant: Replacement\nDinner 20.00\nSubtotal 20.00\nTax 2.00\nTip 4.00\nTotal 26.00",
-    )).rejects.toMatchObject({ status: 409 });
-    expect(await snapshot()).toEqual(before);
-  });
+ it("rejects a parse completion after deletion without changing stored data", async () => {
+  await prisma.receipt.update({ where: { id: receiptId }, data: { parseStatus: "PARSING" } });
+  expect((await remove()).status).toBe(204);
+  const before = await snapshot();
+  await expect(completeReceiptParsing(identity.userId, receiptId, before.revision, {
+    merchantName: "Replacement",
+    address: null,
+    purchasedAt: null,
+    subtotal: "20.00",
+    tax: "2.00",
+    tip: "4.00",
+    total: "26.00",
+    items: [{ name: "Dinner", quantity: null, unitPrice: null, totalPrice: "20.00" }],
+  })).rejects.toMatchObject({ status: 409 });
+  expect(await snapshot()).toEqual(before);
+});
 
   it("returns a generic 500 on a database failure without revalidation or partial writes", async () => {
     const before = await snapshot();

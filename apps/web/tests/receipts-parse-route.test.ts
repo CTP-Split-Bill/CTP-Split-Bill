@@ -3,13 +3,20 @@ import { prisma } from "@project/db";
 import { completeReceiptParsing, failReceiptParsing, startReceiptParsing } from "@project/domain";
 
 const identity = vi.hoisted(() => ({ userId: "parse-owner" }));
-const storage = vi.hoisted(() => ({ downloadAttachment: vi.fn(), recognizeReceipt: vi.fn() }));
+const storage = vi.hoisted(() => ({ downloadAttachment: vi.fn(), parseReceiptWithVision: vi.fn() }))
 const cache = vi.hoisted(() => ({ revalidatePath: vi.fn() }));
 vi.mock("@project/auth", () => ({ currentUserId: async () => identity.userId }));
 vi.mock("@project/services", () => storage);
 vi.mock("next/cache", () => cache);
 const { POST } = await import("../app/api/receipts/[id]/parse/route");
-const text = "Merchant: Corner Cafe\n1 x Soup @ 10.00 10.00\n1 x Tea @ 3.00 3.00\nSubtotal 13.00\nTax 1.00\nTip 2.00\nTotal 16.00";
+const extraction = {
+  merchantName: "Corner Cafe", address: null, purchasedAt: null,
+  subtotal: "13.00", tax: "1.00", tip: "2.00", total: "16.00",
+  items: [
+    { name: "Soup", quantity: "1", unitPrice: "10.00", totalPrice: "10.00" },
+    { name: "Tea", quantity: "1", unitPrice: "3.00", totalPrice: "3.00" },
+  ],
+};
 
 beforeAll(async () => {
   await prisma.user.createMany({ data: [
@@ -28,7 +35,7 @@ beforeEach(async () => {
   identity.userId = "parse-owner";
   cache.revalidatePath.mockReset();
   storage.downloadAttachment.mockReset().mockResolvedValue({ data: Uint8Array.from([1, 2, 3]), contentType: "image/png" });
-  storage.recognizeReceipt.mockReset().mockResolvedValue(text);
+storage.parseReceiptWithVision.mockReset().mockResolvedValue(extraction);
   const receipt = await prisma.receipt.create({ data: {
     ownerId: "parse-owner", imageBlobName: "parse/private.png", imageContentType: "image/png",
     splitMode: "SHARED_ITEMS", reviewedAt: new Date(0), merchantName: "Previous",
@@ -48,6 +55,20 @@ const request = (body: unknown = { expectedRevision: 1 }, receiptId = id) => POS
 }), { params: Promise.resolve({ id: receiptId }) });
 
 describe("receipt parsing POST", () => {
+it("keeps revision guards active while vision runs", async () => {
+  storage.parseReceiptWithVision.mockImplementationOnce(async () => {
+    expect(await snapshot()).toMatchObject({ revision: 2, parseStatus: "PARSING" });
+    expect((await request({ expectedRevision: 2 })).status).toBe(409);
+    return extraction;
+  });
+  const response = await request();
+  expect(response.status).toBe(200);
+  expect(await response.json()).toMatchObject({ revision: 3, parseStatus: "SUCCEEDED", merchantName: "Corner Cafe", total: "16" });
+  expect(storage.parseReceiptWithVision).toHaveBeenCalledExactlyOnceWith(Uint8Array.from([1, 2, 3]), "image/png");
+  expect((await snapshot()).items.map((item) => item.name)).toEqual(["Soup", "Tea"]);
+});
+
+
   it("persists extracted fields and unverified items, clearing old sharing while keeping the roster/payer", async () => {
     const before = await snapshot();
     const response = await request({ expectedRevision: 1, ownerId: "parse-other", total: "0.01" });
@@ -62,7 +83,7 @@ describe("receipt parsing POST", () => {
       ["Soup", "10.00", false, null, []], ["Tea", "3.00", false, null, []],
     ]);
     expect(saved.items.map((item) => item.id)).not.toContain(before.items[0].id);
-    expect(saved.extraction).toEqual({ text });
+expect(saved.extraction).toEqual({ structured: extraction });
     expect(saved.bills).toEqual([]);
     expect(storage.downloadAttachment).toHaveBeenCalledExactlyOnceWith("parse/private.png");
     expect(cache.revalidatePath).toHaveBeenCalledWith(`/api/receipts/${id}`);
@@ -109,31 +130,30 @@ describe("receipt parsing POST", () => {
     expect(storage.downloadAttachment).not.toHaveBeenCalled();
   });
 
-  it.each(["missing photo", "storage outage", "OCR timeout", "no items", "oversized output"])("preserves corrections on %s failure and allows a revision-bearing retry", async (kind) => {
-    if (kind === "missing photo") storage.downloadAttachment.mockResolvedValueOnce(null);
-    if (kind === "storage outage") storage.downloadAttachment.mockRejectedValueOnce(new Error("private storage error"));
-    if (kind === "OCR timeout") storage.recognizeReceipt.mockRejectedValueOnce(new Error("private OCR timeout"));
-    if (kind === "no items") storage.recognizeReceipt.mockResolvedValueOnce("Unreadable photo");
-    if (kind === "oversized output") storage.recognizeReceipt.mockResolvedValueOnce("x".repeat(100_001));
-    const before = await snapshot();
-    const response = await request();
-    expect(response.status).toBe(kind === "missing photo" ? 404 : kind === "storage outage" || kind === "OCR timeout" ? 503 : 400);
-    expect(JSON.stringify(await response.json())).not.toContain("private");
-    expect(await snapshot()).toEqual({ ...before, revision: 3, parseStatus: "FAILED", updatedAt: expect.any(Date), parseError: "Receipt parsing failed; retry or correct manually" });
-    expect(cache.revalidatePath).not.toHaveBeenCalled();
-    expect((await request({ expectedRevision: 3 })).status).toBe(200);
-    expect((await snapshot()).revision).toBe(5);
-  });
+it.each(["missing photo", "storage outage", "vision outage", "unusable answer"])("preserves corrections on %s failure and allows a revision-bearing retry", async (kind) => {
+  if (kind === "missing photo") storage.downloadAttachment.mockResolvedValueOnce(null);
+  if (kind === "storage outage") storage.downloadAttachment.mockRejectedValueOnce(new Error("private storage error"));
+  if (kind === "vision outage") storage.parseReceiptWithVision.mockRejectedValueOnce(new Error("private vision failure"));
+  if (kind === "unusable answer") storage.parseReceiptWithVision.mockResolvedValueOnce({ items: [] });
+  const before = await snapshot();
+  const response = await request();
+  expect(response.status).toBe(kind === "missing photo" ? 404 : kind === "unusable answer" ? 400 : 503);
+  expect(JSON.stringify(await response.json())).not.toContain("private");
+  expect(await snapshot()).toEqual({ ...before, revision: 3, parseStatus: "FAILED", updatedAt: expect.any(Date), parseError: "Receipt parsing failed; retry or correct manually" });
+  expect(cache.revalidatePath).not.toHaveBeenCalled();
+  expect((await request({ expectedRevision: 3 })).status).toBe(200);
+  expect((await snapshot()).revision).toBe(5);
+});
 
-  it("commits PARSING before OCR so competing attempts and edits cannot overwrite it", async () => {
-    storage.recognizeReceipt.mockImplementationOnce(async () => {
+  it("commits PARSING before vision so competing attempts and edits cannot overwrite it", async () => {
+    storage.parseReceiptWithVision.mockImplementationOnce(async () => {
       expect(await snapshot()).toMatchObject({ revision: 2, parseStatus: "PARSING" });
       expect((await request({ expectedRevision: 2 })).status).toBe(409);
-      return text;
+      return extraction;
     });
     const responses = await Promise.all([request(), request()]);
     expect(responses.map((r) => r.status).sort()).toEqual([200, 409]);
-    expect(storage.recognizeReceipt).toHaveBeenCalledOnce();
+    expect(storage.parseReceiptWithVision).toHaveBeenCalledOnce();
   });
 
   it("recovers an abandoned attempt and prevents its completion/failure from touching the retry", async () => {
@@ -141,10 +161,10 @@ describe("receipt parsing POST", () => {
     await prisma.receipt.update({ where: { id }, data: { updatedAt: new Date(Date.now() - 300_001) } });
     const second = await startReceiptParsing("parse-owner", id, first.revision);
     expect(second.revision).toBe(3);
-    await expect(completeReceiptParsing("parse-owner", id, first.revision, text)).rejects.toMatchObject({ status: 409 });
+    await expect(completeReceiptParsing("parse-owner", id, first.revision, extraction)).rejects.toMatchObject({ status: 409 });
     expect(await failReceiptParsing("parse-owner", id, first.revision)).toEqual({ count: 0 });
     expect(await snapshot()).toMatchObject({ revision: 3, parseStatus: "PARSING" });
-    await completeReceiptParsing("parse-owner", id, second.revision, text);
+    await completeReceiptParsing("parse-owner", id, second.revision, extraction);
     expect(await snapshot()).toMatchObject({ revision: 4, parseStatus: "SUCCEEDED" });
   });
 
