@@ -1,6 +1,25 @@
 @import "tailwindcss";
 
 /*
+ * Served by Fontshare: the fonts' license bars committing the files to a
+ * public repository. See docs/specs/components.md, "Fonts".
+ */
+@font-face {
+  font-family: "Clash Display";
+  src: url("https://cdn.fontshare.com/wf/DK2FOA46SRWJ5HXWWU5TK4N4CMHYD236/FPEAXZZSH5L2K5MTJFRIWD2MC32IJMN3/THOOS4VOCKT7H2XEB27NQDYM2NYS4AAR.woff2") format("woff2");
+  font-weight: 200 700;
+  font-style: normal;
+  font-display: swap;
+}
+@font-face {
+  font-family: "Satoshi";
+  src: url("https://cdn.fontshare.com/wf/NWBQYJIM7GCZ5XWD7D26ARB3VDY55ZRT/K63EV2KZIGKLE7RANQ2U42S6SVHU5RJ7/X6XYTKIVDUW7GZTZPZNN4EUM5KH54KHF.woff2") format("woff2");
+  font-weight: 300 900;
+  font-style: normal;
+  font-display: swap;
+}
+
+/*
  * Design tokens — see docs/specs/components.md, "Design tokens".
  * Components use only these semantic names (bg-surface, text-ink-muted,
  * border-line, rounded-card, …), never raw palette steps, so a theme change
@@ -30,7 +49,122 @@
 
   --radius-card: 0.75rem;
 
-  --font-sans: ui-sans-serif, system-ui, -apple-system, "Segoe UI", Roboto, sans-serif;
+  --font-sans: "Satoshi", ui-sans-serif, system-ui, -apple-system, "Segoe UI", Roboto, sans-serif;
+  --font-heading: "Clash Display", ui-sans-serif, system-ui, -apple-system, "Segoe UI", Roboto, sans-serif;
+
+  /* The signed-out landing's entry sequence, in the order it plays
+     (bills/list-screen.md, "Entry sequence"). Each token carries the delay
+     that places its move in the timeline, so the beats stay in one list. */
+  --animate-tear-left: tear-left 2s ease-in-out both;
+  --animate-tear-right: tear-right 2s ease-in-out both;
+  --animate-unfold: unfold 650ms ease-out 500ms both;
+  --animate-fill-down: fill-down 600ms ease-in-out 1s both;
+  --animate-logo-settle: logo-settle 500ms cubic-bezier(0.34, 1.56, 0.64, 1) 1550ms both;
+
+  /* The tagline's words, left to right, once the figure above has taken shape.
+     Each takes its time arriving; a phone drives the same move from its own
+     scroll instead, where the scroll is the clock (page.tsx). */
+  --animate-word-1: word-in 1000ms ease-out 1900ms both;
+  --animate-word-2: word-in 1000ms ease-out 2350ms both;
+  --animate-word-3: word-in 1000ms ease-out 2800ms both;
+}
+
+/* The logo arrives whole, holds, tears apart about its own center, waits there
+   while the title unfolds and fills, then slides back behind the word and
+   fades. `--tear` is how far each half travels; the page sets it. */
+@keyframes tear-left {
+  0% {
+    opacity: 0;
+    scale: 0.4;
+    animation-timing-function: cubic-bezier(0.34, 1.56, 0.64, 1);
+  }
+  15%, 22% {
+    opacity: 1;
+    scale: 1;
+    translate: 0;
+    rotate: 0deg;
+  }
+  42%, 88% {
+    opacity: 1;
+    translate: calc(-1 * var(--tear));
+    rotate: -6deg;
+  }
+  100% {
+    opacity: 0;
+    translate: 0;
+    rotate: 0deg;
+  }
+}
+
+@keyframes tear-right {
+  0% {
+    opacity: 0;
+    scale: 0.4;
+    animation-timing-function: cubic-bezier(0.34, 1.56, 0.64, 1);
+  }
+  15%, 22% {
+    opacity: 1;
+    scale: 1;
+    translate: 0;
+    rotate: 0deg;
+  }
+  42%, 88% {
+    opacity: 1;
+    translate: var(--tear);
+    rotate: 6deg;
+  }
+  100% {
+    opacity: 0;
+    translate: 0;
+    rotate: 0deg;
+  }
+}
+
+/* The title comes out of the tear: a center-out reveal between the halves. */
+@keyframes unfold {
+  from {
+    opacity: 0;
+    clip-path: inset(-10% 50%);
+  }
+  to {
+    opacity: 1;
+    clip-path: inset(-10% -5%);
+  }
+}
+
+/* Teal falling through the word: the glyphs show a gradient twice their own
+   height, brand over ink, slid up until only brand is left. */
+@keyframes fill-down {
+  from {
+    background-position: 0 100%;
+  }
+  to {
+    background-position: 0 0;
+  }
+}
+
+@keyframes logo-settle {
+  from {
+    opacity: 0;
+    scale: 0.6;
+  }
+  to {
+    opacity: 1;
+    scale: 1;
+  }
+}
+
+/* A word surfacing out of an empty screen: nothing but opacity, with enough
+   of a rise under it to read as arriving rather than switching on. */
+@keyframes word-in {
+  from {
+    opacity: 0;
+    translate: 0 1.25rem;
+  }
+  to {
+    opacity: 1;
+    translate: 0 0;
+  }
 }
 
 @media (prefers-color-scheme: dark) {
@@ -97,4 +231,6 @@
 
 @layer base {
   * { @apply border-border outline-ring/50; }
+  /* shadcn's CardTitle is a div, so it is named by its slot. */
+  h1, h2, h3, h4, h5, h6, [data-slot="card-title"] { @apply font-heading; }
 }

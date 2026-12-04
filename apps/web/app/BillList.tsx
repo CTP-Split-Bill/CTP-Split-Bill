@@ -1,13 +1,13 @@
 "use client";
 // The home list (docs/specs/bills/list-screen.md): receipts grouped by what
-// each needs next, each row with a ⋯ menu, the delete confirmation and the
-// Undo toast. A row leaves as soon as the user confirms; the toast is the
+// each needs next, each a card whose options slide out from under it, the
+// delete confirmation and the Undo toast. A row leaves as soon as the user confirms; the toast is the
 // only way back. A client leaf beside the page, not a layer-2 component,
 // because it fetches and owns state (components.md).
 import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { useId, useRef, useState, type ReactNode } from "react";
-import { ChevronRightIcon, Trash2Icon, TriangleAlertIcon } from "lucide-react";
+import { ChevronDownIcon, ChevronRightIcon, Trash2Icon, TriangleAlertIcon } from "lucide-react";
 import { toast } from "sonner";
 import {
   formatMoney,
@@ -64,12 +64,11 @@ export function BillList({ items, empty }: { items: BillListItem[]; empty: React
   const [hidden, setHidden] = useState<ReadonlySet<string>>(new Set());
   const [confirming, setConfirming] = useState<BillListItem | null>(null);
   // The dialog is shared by every row, so it has no Trigger of its own; focus
-  // is returned by hand: to the card's ⋯ on cancel, to the heading on delete.
+  // is returned by hand: to the card's Delete on cancel, to the heading on delete.
   const triggers = useRef(new Map<string, HTMLButtonElement>());
   const deleted = useRef(false);
-  // Delete controls show only in Edit mode, so rows stay clean at rest.
-  const [editing, setEditing] = useState(false);
-  const editToggle = useRef<HTMLButtonElement>(null);
+  // The one card whose options are out.
+  const [openId, setOpenId] = useState<string | null>(null);
 
   const setShown = (id: string, shown: boolean) =>
     setHidden((current) => {
@@ -129,28 +128,19 @@ export function BillList({ items, empty }: { items: BillListItem[]; empty: React
 
   return (
     <>
-      <div className="-mt-3 mb-8 flex items-center justify-between gap-4">
-        <p className="text-ink-muted">
-          {summary.amount && (
-            <>
-              You&rsquo;re owed{" "}
-              <span className="text-lg font-semibold text-ink tabular-nums">{summary.amount}</span>{" "}
-            </>
-          )}
-          {summary.text}
-        </p>
-        <Button
-          ref={editToggle}
-          variant={editing ? "default" : "outline"}
-          className="min-h-11 shrink-0"
-          onClick={() => setEditing((v) => !v)}
-        >
-          {editing ? "Done" : "Edit"}
-        </Button>
-      </div>
+      <p className="-mt-3 mb-8 text-ink-muted">
+        {summary.amount && (
+          <>
+            You&rsquo;re owed{" "}
+            <span className="text-lg font-semibold text-ink tabular-nums">{summary.amount}</span>{" "}
+          </>
+        )}
+        {summary.text}
+      </p>
       <Sections
         sections={sections}
-        editing={editing}
+        openId={openId}
+        onToggleCard={(id) => setOpenId((current) => (current === id ? null : id))}
         settledOpen={settledOpen}
         onToggleSettled={() => setSettledOpen((v) => !v)}
         settledId={settledId}
@@ -170,14 +160,15 @@ export function BillList({ items, empty }: { items: BillListItem[]; empty: React
             onConfirm={() => {
               deleted.current = true;
               setConfirming(null);
+              // So Undo brings the card back closed.
+              setOpenId(null);
               void remove(confirming);
             }}
             onCloseAutoFocus={(event) => {
               event.preventDefault();
-              // After a delete the row is gone: back to the Done toggle, or
-              // the heading if the list is now empty.
+              // After a delete the card is gone, so focus goes to the heading.
               const target = deleted.current
-                ? (editToggle.current ?? document.getElementById(LIST_HEADING_ID))
+                ? document.getElementById(LIST_HEADING_ID)
                 : triggers.current.get(confirming.id);
               target?.focus();
             }}
@@ -188,11 +179,12 @@ export function BillList({ items, empty }: { items: BillListItem[]; empty: React
   );
 }
 
-// The sections and their rows. Split out so a static render can show Edit
-// mode; BillList owns the state.
+// The sections and their cards. Split out so a static render can show an open
+// card; BillList owns the state.
 export function Sections({
   sections,
-  editing,
+  openId,
+  onToggleCard,
   settledOpen,
   onToggleSettled,
   settledId,
@@ -200,7 +192,8 @@ export function Sections({
   onDelete,
 }: {
   sections: { key: SectionKey; items: BillListItem[] }[];
-  editing: boolean;
+  openId: string | null;
+  onToggleCard: (id: string) => void;
   settledOpen: boolean;
   onToggleSettled: () => void;
   settledId: string;
@@ -247,32 +240,16 @@ export function Sections({
                 )}
               </div>
               {open && (
-                <ul
-                  id={collapsible ? settledId : undefined}
-                  className="divide-y divide-line overflow-hidden rounded-card border border-line bg-surface"
-                >
+                <ul id={collapsible ? settledId : undefined} className="space-y-3">
                   {rows.map((item) => (
-                    <li key={item.id} className="flex items-center">
-                      <Link
-                        href={receiptHref(item.id)}
-                        aria-label={rowLabel(item.row)}
-                        className="min-w-0 flex-1 px-4 py-3 transition-colors hover:bg-canvas focus-visible:outline-none focus-visible:ring-[3px] focus-visible:ring-inset focus-visible:ring-ring/50"
-                      >
-                        <BillRow {...item.row} />
-                      </Link>
-                      {/* A sibling of the link, not inside it, so it is its own Tab stop. */}
-                      {editing && (
-                        <Button
-                          ref={(el) => registerTrigger(item.id, el)}
-                          variant="ghost"
-                          className="mr-2 min-h-11 shrink-0 text-danger hover:bg-danger/10 hover:text-danger"
-                          aria-label={`Delete ${item.name}`}
-                          onClick={() => onDelete(item)}
-                        >
-                          Delete
-                        </Button>
-                      )}
-                    </li>
+                    <BillCard
+                      key={item.id}
+                      item={item}
+                      open={item.id === openId}
+                      onToggle={() => onToggleCard(item.id)}
+                      registerDelete={(el) => registerTrigger(item.id, el)}
+                      onDelete={() => onDelete(item)}
+                    />
                   ))}
                 </ul>
               )}
@@ -280,6 +257,75 @@ export function Sections({
           );
         })}
       </div>
+  );
+}
+
+// A bill, and the options card that slides out from under it. The options stay
+// mounted so they can animate; inert keeps them out of reach while closed.
+function BillCard({
+  item,
+  open,
+  onToggle,
+  registerDelete,
+  onDelete,
+}: {
+  item: BillListItem;
+  open: boolean;
+  onToggle: () => void;
+  registerDelete: (el: HTMLButtonElement | null) => void;
+  onDelete: () => void;
+}) {
+  const optionsId = useId();
+  const viewLabel = item.section === "progress" ? "Continue" : "View Details";
+  return (
+    <li>
+      <button
+        type="button"
+        aria-label={rowLabel(item.row)}
+        aria-expanded={open}
+        aria-controls={optionsId}
+        onClick={onToggle}
+        className="relative flex w-full cursor-pointer items-center gap-3 rounded-card border border-line bg-surface px-4 py-3 text-left transition-colors outline-none hover:border-brand focus-visible:ring-[3px] focus-visible:ring-ring/50"
+      >
+        <span className="min-w-0 flex-1">
+          <BillRow {...item.row} />
+        </span>
+        <ChevronDownIcon
+          aria-hidden
+          className={`size-4 shrink-0 text-ink-muted transition-transform duration-300 motion-reduce:transition-none ${open ? "rotate-180" : ""}`}
+        />
+      </button>
+      {/* As the row grows, the card rests on its bottom edge, so it slides out
+          from under the bill. Reduced motion keeps a 1ms transition: its end
+          is what scrolls the options into view. */}
+      <div
+        id={optionsId}
+        inert={!open}
+        className={`grid scroll-mb-4 transition-[grid-template-rows] duration-300 ease-out motion-reduce:duration-1 ${open ? "grid-rows-[1fr]" : "grid-rows-[0fr]"}`}
+        onTransitionEnd={(event) => {
+          if (!open || event.target !== event.currentTarget) return;
+          const still = window.matchMedia("(prefers-reduced-motion: reduce)").matches;
+          event.currentTarget.scrollIntoView({ behavior: still ? "auto" : "smooth", block: "nearest" });
+        }}
+      >
+        <div className="flex min-h-0 flex-col justify-end overflow-hidden">
+          <div className="mx-3 flex shrink-0 gap-3 rounded-b-card border border-t-0 border-line bg-canvas p-3">
+            <Button asChild className="min-h-11 flex-1">
+              <Link href={receiptHref(item.id)} aria-label={`${viewLabel} ${item.name}`}>{viewLabel}</Link>
+            </Button>
+            <Button
+              ref={registerDelete}
+              variant="outline"
+              className="min-h-11 flex-1 text-danger hover:bg-danger/10 hover:text-danger"
+              aria-label={`Delete ${item.name}`}
+              onClick={onDelete}
+            >
+              Delete
+            </Button>
+          </div>
+        </div>
+      </div>
+    </li>
   );
 }
 

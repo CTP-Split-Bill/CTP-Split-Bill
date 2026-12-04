@@ -20,11 +20,14 @@ mis-tap.
   rules the summary's `nextStep` reuses.
 - apps/web/app/api/receipts/summary/route.ts: summary collection GET.
 - apps/web/app/page.tsx: home screen fetch and the signed-out landing.
+- apps/web/app/components/HowItWorks.tsx: client leaf for the landing's steps.
+- apps/web/app/globals.css: the entry sequence's animation tokens and
+  keyframes (components.md, "Design tokens").
 - apps/web/app/lib/format.ts: summary to display-ready row props, grouping
   into sections, status and delete-dialog copy.
 - apps/web/app/BillList.tsx: client list leaf that owns the sections, the
-  Settled toggle, each row's delete button, the delete confirmation and the Undo
-  toast.
+  Settled toggle, each bill card and the options under it, the delete
+  confirmation and the Undo toast.
 - apps/web/app/components/BillRow.tsx: one receipt row (presentational).
 - packages/db/src/seed-examples.ts (`pnpm db:seed:examples`): example
   receipts for a signed-in account, for local review.
@@ -92,15 +95,18 @@ mis-tap.
 - Settled starts collapsed: its heading is a toggle button "Settled n"
   with `aria-expanded`. When it is the only section, it has a plain heading
   and is always open. The choice is not remembered across visits.
-- Each row is one link to `/receipts/[id]`, which redirects to the receipt's
-  next step (receipts/flow.md); a finalized receipt opens on Finalize. A row
-  shows, in the language of the screen:
+- Each row is a card, and the card is a button that opens its options (below).
+  A row shows, in the language of the screen:
   - first line: the name (merchant, then title, then "Untitled receipt";
     truncated to one line) and the total, right-aligned with tabular figures
     ("—" when there is none yet; it never wraps);
   - second line: the status, then the date ("Nov 16, 2026") after a "·";
   - for a draft, a five-segment step bar, filled up to `nextStep` (Scan
-    through Finalize), so progress reads at a glance. It is decorative
+    through Finalize), so progress reads at a glance. The segment for the step
+    in hand — the one straight after the filled ones — flashes slowly on every
+    in-progress receipt, so a draft reads as under way rather than stalled.
+    With reduced motion requested it holds still at part strength, so it still
+    reads apart from a finished segment. The bar is decorative
     (`aria-hidden`); the status says the same thing in words.
 - The status is coloured, with a matching dot, by whose move it is. The words
   carry the meaning; colour only speeds up scanning.
@@ -127,15 +133,25 @@ mis-tap.
 
 - A draft with no merchant, title or total shows its "Untitled receipt" name
   in muted ink, so an abandoned upload reads differently from a real one.
-- The row link's accessible name is short: "<name>, <total>, <status>", with
+- The card's accessible name is short: "<name>, <total>, <status>", with
   the total left out when there is none and the status's "·" read as a comma.
-- Rows carry no delete control at rest. An **Edit** button beside the
-  summary line turns on Edit mode, and becomes **Done** (primary) while it is
-  on. In Edit mode each row shows a danger-coloured text button **Delete**,
-  labelled "Delete <name>", at the end of the row, beside the link, not
-  inside it, so Tab reaches the row link and its Delete as separate stops.
-  Row links still open receipts in Edit mode. Done, or leaving the page,
-  turns Edit mode off; it is not remembered.
+- Clicking a card slides a second, smaller card out from underneath it, and
+  clicking again slides it back. A chevron on the bill card turns over with it.
+  One card is open at a time, and none is remembered across visits. The
+  options end up on screen: opening a card near the bottom scrolls to them.
+- The options are a link and a danger-coloured button, side by side. The link
+  goes to `/receipts/[id]`, which redirects to the receipt's next step
+  (receipts/flow.md); a finalized receipt opens on Finalize.
+
+  | Section | Link | Button |
+  |---|---|---|
+  | In progress | Continue | Delete |
+  | Waiting on payment, Settled | View Details | Delete |
+
+- The card has `aria-expanded`, and each option's accessible name ends with
+  the receipt's name ("Delete Taco Night"). Opening leaves focus on the card,
+  and Tab reaches the link, then Delete. Closed options are `inert`. With
+  reduced motion requested the options appear without sliding.
 - **Delete** opens an `AlertDialog` titled "Delete this receipt?" with
   **Cancel** and a destructive **Delete** action with a trash icon. The
   dialog shows the receipt itself, so the organizer confirms the right one:
@@ -145,15 +161,14 @@ mis-tap.
   working." ("1 person still owes" for one). Every dialog ends "You can undo
   this right after." Screen readers get the same content as the dialog's
   description. Cancel or Escape closes it and returns focus to the row's
-  Delete button.
+  Delete button, with its options still open.
 - Confirming sends `DELETE /api/receipts/[id]` (receipts/delete.md). The row
   leaves the list as soon as the user confirms, and a section left empty
-  disappears; Edit mode stays on and focus moves to the **Done** button (or to
-  the "Your bills" heading when the list is now empty). On 204 a toast reads
+  disappears; focus moves to the "Your bills" heading. On 204 a toast reads
   "Deleted <name>" with an **Undo** action. If the list is now empty, the
   empty state shows.
 - **Undo** sends `POST /api/receipts/[id]/restore` and the row returns in its
-  original section and place. A 409 (already restored) also returns the row.
+  original section and place, with its options closed. A 409 (already restored) also returns the row.
 - If delete fails, the row returns and an error toast reads "Couldn't delete
   <name>. Try again." A 404 means the receipt is already gone: the row stays
   removed with no error. If restore fails, an error toast reads "Couldn't
@@ -167,11 +182,100 @@ mis-tap.
 - The endpoint returns raw decimal and ISO date strings. The page formats
   money and dates before they reach `BillRow`.
 - `/` stays public (auth/sign-in.md). A signed-out visitor sees a short
-  landing with a Sign in link to `/login`; the summary query never runs for
-  them.
+  landing, centered in the content column, with a Sign in link to `/login`;
+  the summary query never runs for them. The logo and the "Split Bill"
+  heading sit at the top of the screen, under the header. The tagline is the
+  three words "Scan", "Share" and "Settle", each hidden until its turn:
+  - From `md` up they stand in a row across the screen, wider than the
+    content column and evenly spread, and fade up one after another, left to
+    right, once the figure above has settled.
+  - On a phone they run down the page below the Sign in link, a third of a
+    screen apart, the first just under it. Each one is blank until the scroll
+    lifts it, and the scroll is what fades it up: it surfaces over its own
+    stretch of scrolling rather than switching on, and is solid by the time
+    it reaches the upper part of the screen.
+  A word arrives by fading up from nothing, rising a little as it comes.
+
+### Entry sequence
+
+The landing assembles itself on arrival, in beats, each following the last:
+
+1. The logo appears alone on the screen, on the line the heading will take,
+   growing into place.
+2. It tears in two down its middle. The halves draw apart and tilt, far
+   enough to clear the heading at any width.
+3. "Split Bill" unfolds from the tear, out of the gap and into the halves'
+   place.
+4. Teal falls through "Bill", top to bottom, until the whole word carries it.
+5. The halves slide back together behind the word, where they fade, as the
+   logo takes its place above the heading. On a wide screen the tagline's
+   three words then fade up after it, one at a time, left to right; a phone's
+   wait for the scroll instead. What is left is the resting landing.
+
+The halves are decorative, and a narrow screen clips what they reach past
+rather than scrolling sideways. **With reduced motion requested there is no
+sequence**: the resting landing — logo, heading with "Bill" in teal, every
+tagline word at full size — is what the visitor gets, with the halves never
+shown. A browser that cannot tie an animation to the scroll shows the words
+rather than hiding them.
 - Missing session identity returns 401. An unknown current user returns 401.
   Unexpected failures return the standard generic 500. Errors use
   `{ error: { code, message } }`; raw errors are not returned.
+
+### Landing steps
+
+Below the landing's Sign in link, "How it works" teaches the app in four
+numbered steps, each a title and a detail:
+
+| # | Title | Detail |
+|---|---|---|
+| 1 | Scan Your Receipt | Using AI-powered receipt scanner |
+| 2 | Invite Your Friends | Split with as many people as you want |
+| 3 | Choose Your Items | Each person grabs what they ordered |
+| 4 | Get Your Bill | Receive a personalized list with what you owe |
+
+- From 768px wide there is one card. Clicking it slides it left to right
+  across the screen to the next step's position and replaces its number and
+  text. A row of dots under the track marks the current step and jumps to any
+  step. The track is wider than the content column but never scrolls the page
+  sideways. Each change is announced to screen readers.
+- Below 768px the logo, the tagline and the Sign in link fill the first
+  screen on their own, and the steps are a stack the scroll takes the screen
+  over for. Its track is five viewports tall, so the stack pins to the top of
+  the window across four viewports of scrolling, one per step, and lets the
+  page go after the fourth card has been read. The track is wider than the
+  content column but never scrolls the page sideways.
+- The pinned screen holds the "How it works" heading over the stack, on the
+  page's own canvas. The four cards are the same box, in one place, the first
+  on top and each one over the next.
+- Scroll position is the only state the stack keeps: the step is which of the
+  four viewports of the track the window is in. Tapping a card scrolls to the
+  next step rather than setting it, so a tap and a scroll cannot disagree.
+- As the takeover lands, the stack expands into the screen from its centre
+  with the first card's number on it. Each card's instruction — its title and
+  its detail — then arrives left to right behind a soft-edged mask, as if it
+  were being written in, a moment after the card itself.
+- Scrolling on, or tapping the card, tears the card away and exposes the card
+  beneath. Each card tears its own way: the first down its centre, the second
+  across its middle, the third down its centre and then across its middle. A
+  cut parts the pieces it separates only once the cut before it has landed, and
+  the pieces then spread away from the card's centre, turning as they fade. The
+  torn edges are ragged, and both sides of a cut share one edge. The pieces are
+  decorative; the card beneath carries the step.
+- The stack runs once and stops. The first three cards read "Next step"; the
+  fourth offers nothing, and the visitor scrolls on past the steps. The steps
+  never advance on their own, and no card returns to step 1.
+- Each step has its own color, `--color-person-1` to `--color-person-4` in
+  step order, on its number and its dot. The current dot is also larger and
+  outlined in `--color-ink`, so color is not the only cue.
+- On a wide screen the last card reads "Start over" and returns to step 1; the
+  rest read "Next step".
+- The current card is the only one a reader or the keyboard reaches: the cards
+  under the stack and a torn card's pieces are hidden and inert. The first
+  three are buttons, so Enter and Space work as a tap does, and focus follows
+  the page to the card a tap lands on. Each step is announced.
+- With reduced motion requested the card, the scroll and the stack's arrival
+  move without animation, and a card leaves without tearing.
 
 ## Examples
 
@@ -179,7 +283,7 @@ mis-tap.
 |---|---|---|
 | Draft, items not reviewed yet | In progress | Drill Sushi · $38.66 / *teal* Next: check items · Nov 16, 2026 / step bar 1 of 5 |
 | Draft, picking open, 2 of 3 guests done | In progress | Chili's · $1,080.00 / *amber* Picks open · 2 of 3 done · Nov 14, 2026 / step bar 3 of 5 |
-| Upload with nothing read yet | In progress | *Untitled receipt* · — / *teal* Next: check the scan · Nov 12, 2026 / empty step bar |
+| Upload with nothing read yet | In progress | *Untitled receipt* · — / *teal* Next: check the scan · Nov 12, 2026 / step bar with nothing filled, flashing on segment 1 |
 | Finalized, 2 bills unpaid totalling $48.20 | Waiting on payment | Taco Night · $96.40 / *amber* 2 still owe · $48.20 left · Nov 10, 2026 |
 | Finalized, every bill settled | Settled (collapsed) | Corner Cafe · $16.00 / *muted* All paid · Nov 2, 2026 |
 | Finalized, no bills | Settled (collapsed) | Lunch · $12.00 / *muted* Finalized · Oct 30, 2026 |
@@ -196,7 +300,7 @@ mis-tap.
 | Delete the last receipt | Empty state with New receipt action |
 | Delete fails (network or 500) | Row returns; "Couldn't delete <name>. Try again." |
 | Delete returns 404 (deleted elsewhere) | Row stays removed; no error |
-| Edit, then Done | Delete buttons appear on every row, then go away |
+| Click a card, then another | The first card's options slide away; the second's slide out |
 | Cancel or Escape in the dialog | Nothing changes; focus back on the row's Delete |
 
 ## Verify
@@ -216,10 +320,13 @@ mis-tap.
   a finalized receipt with no one owing, one person owing and several owing.
 - Component tests render `BillRow` from literal props: name, total, date and
   status appear untouched, the status takes each state's colour, and the step
-  bar fills to `stepsDone` and is absent when it is null.
-- bill-list.test.ts renders the Edit toggle with no Delete buttons at rest,
-  and in Edit mode a Delete button outside each row link with its accessible
-  name, hides empty sections, shows each heading's count and the
+  bar fills to `stepsDone`, flashes the segment at `stepsDone` (including when
+  none and all but one are done) with a still fallback under reduced motion,
+  and is absent when `stepsDone` is null.
+- bill-list.test.ts renders every card closed with inert options and no Edit
+  button, and one open card with its link and Delete outside the card's own
+  button, with their accessible names; the link's label for each kind of
+  receipt; hides empty sections, shows each heading's count and the
   Waiting on payment total, renders Settled collapsed with
   `aria-expanded="false"` (open, with a plain heading, when it is the only
   section) and shows
@@ -234,13 +341,26 @@ mis-tap.
 - Drill (`pnpm dev`, signed in): delete a receipt, then Undo; it returns to
   its section and its pick link still opens. Delete it again without Undo and
   reload; it stays gone.
-- Keyboard-only: Tab reaches Edit, then in Edit mode each row link and its
-  Delete separately, and the Settled toggle; Enter on Delete opens the
+- Keyboard-only: Tab reaches each card and the Settled toggle, skipping closed
+  options; Enter on a card opens it and Tab then reaches its link and its
+  Delete separately; Enter on Delete opens the
   dialog, which keeps focus inside, Escape returns focus to that Delete, and
   the toast's Undo is reachable.
-- Open `/` signed out: the landing shows with a Sign in link, not an error.
+- Open `/` signed out: the landing shows centered with a Sign in link, not
+  an error; it fits at 375px with no horizontal scroll. At 1280px, clicking
+  the card moves it right through steps 1 to 4 and back to 1, and a dot jumps
+  to its step. Repeat by keyboard.
+- At 375px: the logo screen stands alone, and scrolling takes the screen over
+  with the steps. Card 1 expands in and its instruction writes itself left to
+  right; scrolling on tears card 1 away down its centre, card 2 across its
+  middle, and card 3 down its centre and then across its middle, each exposing
+  the card beneath; tapping a card does the same. After card 4 the page scrolls
+  on with no card reading "Start over". Scroll back up: the cards return in
+  order. Repeat by keyboard (Enter on cards 1 to 3, then Page Down), and again
+  with reduced motion requested — no tear, no write-in, and every step still
+  reachable.
 - Complete the phone pass in web.md at 375px for the heading, sections,
-  rows (a long name truncates, the total doesn't wrap), Edit mode, dialog, toast
+  rows (a long name truncates, the total doesn't wrap), an open card, dialog, toast
   and New receipt action.
 
 ## Constraints & decisions
@@ -269,13 +389,27 @@ mis-tap.
 - The list is a client leaf next to the page (`app/BillList.tsx`), not a
   domain component, because it fetches and owns state; `BillRow` stays a
   presentational layer-2 component (components.md).
+- The landing steps render both layouts and CSS shows one, so the server
+  markup is right at any width without measuring the screen.
+- The phone stack is driven by scroll position rather than by a step it keeps
+  of its own, because the two would drift: a tap that set the step would leave
+  the page scrolled to another one. A tap scrolls, and the scroll decides.
+- A torn card is drawn as one clipped copy of the whole card per piece — two
+  for a single cut, four for two — so each piece keeps the card's own corners
+  and the pieces tile it exactly at rest; the ragged profile of each cut is a
+  fixed sample pattern, not a random one, so the server and the browser draw
+  the same edges and the two sides of a cut match. Pieces exist only while a
+  card is tearing.
+- The tear is one animation per piece, driven from the component (as
+  `HomeLink` shakes the logo's marks), because a card's cuts are one staged
+  motion rather than a state change CSS can transition.
 - `unpaidCount` and `outstanding` are summary fields rather than a fetch when
   the dialog opens, so the dialog is ready immediately and needs no loading
   state.
-- Delete lives behind one Edit toggle rather than a control on every row:
-  deleting is rare, and a per-row icon or menu repeats a destructive action
-  down the list and competes with the status. A text "Delete" in Edit mode
-  says what it does without an icon to decode.
+- Delete lives in each card's options rather than on every row or behind a
+  page-wide Edit mode: rows stay clean at rest, and one click on the bill
+  shows everything that can be done with it. The cost is a second click to
+  open a receipt. Every section works the same way, so any bill can be deleted.
 - Delete hides the row before the server answers because the toast is the
   undo path; waiting would make the row linger after the user confirmed.
 - The toast is the only restore path. There is no deleted-receipts screen.

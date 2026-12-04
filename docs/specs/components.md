@@ -25,8 +25,9 @@ query plan or a currency decision into whatever screen renders it next.
   `TableCell`), `checkbox.tsx` (`Checkbox`), and `toggle-group.tsx`
   (`ToggleGroup`, `ToggleGroupItem`).
 - `apps/web/app/components/` (outside `ui/`) — **layer 2**, domain
-  components: `BillRow.tsx`, `UserMenu.tsx`, `PersonAvatar.tsx`, and the async-state blocks
-  `LoadingState.tsx`, `EmptyState.tsx` and `ErrorState.tsx`.
+  components: `BillRow.tsx`, `UserMenu.tsx`, `PersonAvatar.tsx`, `HomeLink.tsx`,
+  `HowItWorks.tsx`, and the async-state blocks `LoadingState.tsx`,
+  `EmptyState.tsx` and `ErrorState.tsx`.
 - `apps/web/app/lib/cn.ts` — `cn()`, the `clsx` + `tailwind-merge` helper
   layer-1 files merge `className` through.
 - `apps/web/components.json` — shadcn CLI config: `new-york` style,
@@ -66,12 +67,13 @@ query plan or a currency decision into whatever screen renders it next.
 1. **Props in, JSX out.** No Prisma, no `fetch`, no `currentUserId()`, and
    no import from `@project/domain`, `@project/db`, `@project/services`, or
    `@project/auth`. Imports are React, layer-1 primitives, sibling
-   components, and types. This is the rule a reviewer greps for.
+   components, the logo image, and types. This is the rule a reviewer greps for.
 2. **No client boundary without state.** A domain component carries
    `"use client"` only if it owns state, an effect, or an event handler
    itself. Rendering a client primitive does not make the parent a client
-   component. `UserMenu` is the one that does: it owns the handler that
-   keeps the menu open while sign-out submits.
+   component. Three do: `UserMenu` owns the handler that keeps the menu open
+   while sign-out submits, `HomeLink` the one that shakes the logo's marks, and
+   `HowItWorks` the step on show.
 3. **No `className` or `variant` prop.** A domain component may pass
    `className` and `variant` *down* to primitives; it does not accept them
    *from* screens. The overridable surface ends at layer 1. A screen that
@@ -112,11 +114,52 @@ and nowhere else.
 | `--color-brand` / `--color-brand-ink` | `text-brand`, `bg-brand` / `text-brand-ink` | links and primary actions, and text on them |
 | `--color-danger` | `text-danger` | error text |
 | `--color-warning` | `text-warning`, `bg-warning` | waiting on someone else (guests picking, people who still owe) |
-| `--color-person-1` … `--color-person-6` / `--color-person-ink` | `bg-person-1` … `bg-person-6` / `text-person-ink` | avatar fills for people on a receipt, by roster position, and the initial on them; the same in both themes |
+| `--color-person-1` … `--color-person-6` / `--color-person-ink` | `bg-person-1` … `bg-person-6` / `text-person-ink` | avatar fills for people on a receipt, by roster position, and the initial on them; 1–4 also color the landing's steps (bills/list-screen.md); the same in both themes |
 | `--radius-card` | `rounded-card` | card corner radius |
-| `--font-sans` | `font-sans` | the system UI font stack |
+| `--font-sans` | `font-sans` | Satoshi, then the system UI font stack: body text, controls, amounts and toasts |
+| `--font-heading` | `font-heading` | Clash Display, then the system UI font stack: headings, card titles and the app name |
 
 Spacing, type scale, and shadow use Tailwind's defaults.
+
+Motion a page reuses is a token too: an `--animate-*` entry in the same
+`@theme` block, named for the move it makes and carrying its own duration,
+easing and delay, with the keyframes beside it. Every element that wears one
+also answers `motion-reduce`. The landing's entry sequence is the set of them
+(bills/list-screen.md, "Entry sequence").
+
+### Fonts
+
+Clash Display and Satoshi are declared as `@font-face` rules in `globals.css`
+and downloaded by the browser from Fontshare's CDN.
+
+- **The font files are never committed.** Their license (ITF Free Font
+  License) allows use on the app's own pages but bars making the files
+  available through a repository, and this one is public.
+- **Fontshare is never required.** The rules use `font-display: swap`, so text
+  renders in the system UI font stack until the fonts arrive, and stays in it
+  offline or if Fontshare is down. The build needs no network for fonts.
+- **No Fontshare stylesheet is loaded**, so a slow response cannot block
+  rendering and no third-party CSS runs on pages with bearer-link URLs. A
+  font request's referrer is at most the app's stylesheet, never the page URL.
+
+A base-layer rule gives `h1`–`h6` and card titles the heading font, so pages
+do not set it; other text that should read as a heading uses `font-heading`.
+
+### Logo
+
+`apps/web/app/logo.svg` is the one logo file: a receipt torn between two
+people on a `brand` tile. The header, the signed-out landing and the browser
+tab icon all use it. Beside the logo the app name is live text in the heading
+font, with "Bill" in `text-brand`, so the image is decorative (`alt=""`).
+
+- The file holds token values as hex, because an SVG loaded as an image cannot
+  read CSS variables; a change to those tokens changes the file too. It keeps
+  the light theme's colors in both themes.
+- `logo.svg#plain` is the same drawing without its yellow marks, for the
+  header, which draws them itself so they can move.
+- It is imported, not served from `public/` or as an `icon.svg` route: imports
+  are served under `/_next/static`, which middleware leaves open, so
+  signed-out visitors and guests can load it.
 
 ### shadcn aliases
 
@@ -163,16 +206,25 @@ resolves to the OS preference too.
 `Toaster`. Pages render inside that `<main>` and do not render their own
 header, `<main>` or toast host.
 
-- **The header** holds the app name as a link to `/` on the left and the
-  account slot on the right. Both are at least 44px tall, and the bar fits a
+- **The header** holds the logo and app name as a link to `/` on the left and the
+  account slot on the right, at the edges of the window at every width rather
+  than of the content column. Both are at least 44px tall, and the bar fits a
   375px viewport with no horizontal scroll.
+- **The header logo's yellow marks** (`app/components/HomeLink.tsx`) are hidden at rest.
+  Hovering or keyboard-focusing the home link springs them up into the
+  position `logo.svg` gives them, and they drop away afterwards. Pressing the
+  link, by pointer or Enter, rocks each mark twice on its own: its ends swing
+  left and right while its center stays put. Touch shows them while pressed. The
+  press never delays navigation. With reduced motion requested
+  they appear and disappear without moving and do not shake.
 - **The account slot** is its own Suspense boundary, so a page never waits
   on it; while it loads it shows a `Skeleton` the size of the menu trigger.
   - Guest `/p/` and `/g/` pages omit the slot, even with a session, as
     required by receipts/flow.md. Middleware replaces the internal guest-page
     request header on every page request; the shell never trusts a browser's
     supplied value. No session/profile query runs for this slot on guest pages.
-  - No session: the slot is empty and the header shows only the app name.
+  - No session: the slot is empty and the header shows only the logo and app
+    name.
   - A session: the slot reads the profile in-process with `currentUserId()`
     and `getCurrentUser()`, the same query as
     [`GET /api/me`](auth/profile.md), and renders `UserMenu` with the
@@ -259,7 +311,8 @@ the name truncated to one line; `status` then `date` on the second line in
 small text, joined by "·", with a dot before the status. `state` colours the
 dot and status (`brand`, `warning` or muted); the date stays muted. When
 `stepsDone` is a number, a five-segment step bar below fills that many
-segments in `brand`. `untitled` renders the name in muted ink.
+segments in `brand` and flashes the next one slowly, as the step in hand; with
+reduced motion requested that segment holds still at part strength instead. `untitled` renders the name in muted ink.
 
 | Prop | Source | Caller's job |
 |---|---|---|
@@ -272,7 +325,7 @@ segments in `brand`. `untitled` renders the name in muted ink.
 | `stepsDone` | a draft's `nextStep` position, 0–4 | null once finalized |
 
 `BillRow` is not a link and has no controls: the home list wraps it in the
-row link and, in Edit mode, adds the Delete button beside it. It does not decide which receipts exist
+button that opens the bill's options, so it is built from spans. It does not decide which receipts exist
 or who may see one. That scoping is [the bills list screen](bills/list-screen.md), and the loading,
 empty, and error states around the list are the async-honesty standard in
 [web](web.md) — owned by the screen, not by the row.
@@ -315,7 +368,7 @@ money and date values before they reach the presenter.
   `grep -rE "@project/(domain|db|services|auth)|currentUserId|prisma" apps/web/app/components/ --exclude-dir=ui`
   returns nothing.
 - Layer-2 rule 2: `grep -r "use client" apps/web/app/components/ --exclude-dir=ui`
-  returns only `UserMenu.tsx`.
+  returns only `HomeLink.tsx`, `HowItWorks.tsx` and `UserMenu.tsx`.
 - Layer-2 rules 3 and 6: `grep -rnE "className\??:|variant\??:|dark:" apps/web/app/components/ --exclude-dir=ui`
   returns nothing.
 - Token rule: `grep -rE "(neutral|gray|slate|zinc|blue)-[0-9]" apps/web/app/`
@@ -337,13 +390,19 @@ money and date values before they reach the presenter.
     message.
 - Visual pass: `pnpm dev`, open `/` in light and dark OS themes — the header,
   canvas, receipt cards, badges and actions use the token colors in both.
+  Headings and the app name render in Clash Display, everything else in
+  Satoshi, and columns of amounts stay aligned. With `cdn.fontshare.com`
+  blocked, every page renders in the system UI font stack.
 - Phone pass ([web](web.md)) at 375px, signed in with a long display name:
   no horizontal scroll, the name truncates, and the trigger and "Sign out"
   are at least 44px tall and work by tap.
 - Keyboard-only pass: Tab to the trigger, Enter opens the menu with focus on
   "Sign out", arrow keys move, Escape closes it with focus back on the
   trigger. Enter on "Sign out" signs out and lands on `/` with no menu.
-- Signed-out pass: `/` shows the header with the app name and no menu.
+- Signed-out pass: `/` shows the header with the logo and app name and no
+  menu, and the browser tab shows the logo.
+- Header logo pass: the yellow marks are absent at rest, spring up on hover
+  and on keyboard focus, each rock in place on press, and end where `logo.svg` draws them.
 
 ## Key ADRs
 
