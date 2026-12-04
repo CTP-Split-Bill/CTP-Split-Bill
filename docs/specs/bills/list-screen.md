@@ -21,6 +21,8 @@ mis-tap.
 - apps/web/app/api/receipts/summary/route.ts: summary collection GET.
 - apps/web/app/page.tsx: home screen fetch and the signed-out landing.
 - apps/web/app/components/HowItWorks.tsx: client leaf for the landing's steps.
+- apps/web/app/globals.css: the entry sequence's animation tokens and
+  keyframes (components.md, "Design tokens").
 - apps/web/app/lib/format.ts: summary to display-ready row props, grouping
   into sections, status and delete-dialog copy.
 - apps/web/app/BillList.tsx: client list leaf that owns the sections, the
@@ -180,8 +182,42 @@ mis-tap.
 - The endpoint returns raw decimal and ISO date strings. The page formats
   money and dates before they reach `BillRow`.
 - `/` stays public (auth/sign-in.md). A signed-out visitor sees a short
-  landing, the logo and large type centered in the content column, with a
-  Sign in link to `/login`; the summary query never runs for them.
+  landing, centered in the content column, with a Sign in link to `/login`;
+  the summary query never runs for them. The logo and the "Split Bill"
+  heading sit at the top of the screen, under the header. The tagline is the
+  three words "Scan", "Share" and "Settle", each hidden until its turn:
+  - From `md` up they stand in a row across the screen, wider than the
+    content column and evenly spread, and fade up one after another, left to
+    right, once the figure above has settled.
+  - On a phone they run down the page below the Sign in link, a third of a
+    screen apart, the first just under it. Each one is blank until the scroll
+    lifts it, and the scroll is what fades it up: it surfaces over its own
+    stretch of scrolling rather than switching on, and is solid by the time
+    it reaches the upper part of the screen.
+  A word arrives by fading up from nothing, rising a little as it comes.
+
+### Entry sequence
+
+The landing assembles itself on arrival, in beats, each following the last:
+
+1. The logo appears alone on the screen, on the line the heading will take,
+   growing into place.
+2. It tears in two down its middle. The halves draw apart and tilt, far
+   enough to clear the heading at any width.
+3. "Split Bill" unfolds from the tear, out of the gap and into the halves'
+   place.
+4. Teal falls through "Bill", top to bottom, until the whole word carries it.
+5. The halves slide back together behind the word, where they fade, as the
+   logo takes its place above the heading. On a wide screen the tagline's
+   three words then fade up after it, one at a time, left to right; a phone's
+   wait for the scroll instead. What is left is the resting landing.
+
+The halves are decorative, and a narrow screen clips what they reach past
+rather than scrolling sideways. **With reduced motion requested there is no
+sequence**: the resting landing — logo, heading with "Bill" in teal, every
+tagline word at full size — is what the visitor gets, with the halves never
+shown. A browser that cannot tie an animation to the scroll shows the words
+rather than hiding them.
 - Missing session identity returns 401. An unknown current user returns 401.
   Unexpected failures return the standard generic 500. Errors use
   `{ error: { code, message } }`; raw errors are not returned.
