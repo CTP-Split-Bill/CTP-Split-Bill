@@ -48,6 +48,45 @@ merge to main
 - One-time setup (revision mode, identity, role, probes):
   `docs/runbooks/deploy-setup.md`.
 
+### Settings the app needs
+
+The Container App's environment variables are production's `.env`. A
+setting is either a plain value or a secret reference: the variable holds
+`secretref:<name>` and the value lives in the app's secrets list
+(`az containerapp secret set`). Anything that grants access is a secret.
+
+| Variable | Kind (secret name) | Used for | When it is missing or wrong |
+|---|---|---|---|
+| `DATABASE_URL` | secret (`database-url`) | Postgres, and migrations in the deploy | `/api/health` fails; the smoke test stops the deploy |
+| `PG_POOL_MAX` | value, `1` | connection etiquette on a B1ms server | too many connections to the shared server |
+| `AZURE_STORAGE_CONNECTION_STRING` | secret (`storage-connection-string`) | receipt photos | uploads and scans return 503 |
+| `AUTH_GITHUB_ID` | value | GitHub sign-in | sign-in fails |
+| `AUTH_GITHUB_SECRET` | secret (`auth-github-secret`) | GitHub sign-in | sign-in fails |
+| `AUTH_SECRET` | secret (`auth-secret`) | sessions; the key that seals stored group links (ADR-0022) | sign-in fails; group links can't be shown again |
+| `AUTH_URL` | value | the app's public origin for sign-in callbacks | sign-in redirects to the wrong host |
+| `AUTH_TRUST_HOST` | value | trusting the Container Apps proxy's host header | sign-in rejects requests |
+| `CLASSROOM_AI_URL` | value | the vision API's base URL, ending in `/v1` (receipts/parse.md) | every scan returns 503 |
+| `CLASSROOM_AI_KEY` | secret (`classroom-ai-key`) | the vision API key | every scan returns 503 |
+
+- `CLASSROOM_AI_URL` must end in `/v1`. The client appends
+  `/chat/completions`, so a bare host reaches a path the API doesn't have
+  and every scan fails with the API's 404 in the log, not a missing-setting
+  error.
+- A scan that fails logs `vision receipt parsing failed.` with the cause:
+  `Vision API is not configured` for a missing variable, the API's status
+  (404 for a wrong URL, 401 for a wrong key) otherwise.
+- Changing a setting creates a new revision. In Multiple revision mode it
+  starts without traffic, so a change is two steps: `az containerapp update
+  --revision-suffix <name> --set-env-vars ...`, then `az containerapp
+  ingress traffic set --revision-weight <app>--<name>=100`. A deploy copies
+  the app's current template, so settings carry forward to every later
+  revision.
+- Changes are refused with `ContainerAppOperationInProgress` while a deploy
+  is running; wait for the Deploy workflow to finish and retry.
+- A feature that adds a variable adds it to `.env.example` and to this
+  table in the same PR, so production is configured before the merge ships
+  code that needs it.
+
 ## Error states
 
 | Failure | What happens |
@@ -57,6 +96,7 @@ merge to main
 | migration fails | deploy stops before a revision is created; firewall rule removed; old revision keeps traffic |
 | new revision never says `db:"ok"` | smoke fails; new revision is deactivated; old revision keeps traffic |
 | bad code that still passes `/api/health` | it ships; roll back by shifting traffic to the previous revision |
+| a setting missing or wrong (see the table above) | it ships, because `/api/health` checks only the database; the feature that needs it fails until the setting is fixed |
 
 ## Constraints & decisions
 
@@ -92,6 +132,10 @@ merge to main
 - A one-line PR reaches the live URL in < 10 minutes, untouched by hands:
   after merge, `az containerapp show --query properties.template.containers[0].image`
   ends in the merge commit's SHA.
+
+- Every variable in the settings table is on the live app: `az containerapp
+  show --query "properties.template.containers[0].env[].name"` lists them
+  (names only), and a receipt scan on the live URL reaches the items screen.
 
 ## Key ADRs
 
