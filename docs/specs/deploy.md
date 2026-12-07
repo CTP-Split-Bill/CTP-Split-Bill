@@ -63,7 +63,7 @@ setting is either a plain value or a secret reference: the variable holds
 | `AUTH_GITHUB_ID` | value | GitHub sign-in | sign-in fails |
 | `AUTH_GITHUB_SECRET` | secret (`auth-github-secret`) | GitHub sign-in | sign-in fails |
 | `AUTH_SECRET` | secret (`auth-secret`) | sessions; the key that seals stored group links (ADR-0022) | sign-in fails; group links can't be shown again |
-| `AUTH_URL` | value | the app's public origin for sign-in callbacks | sign-in redirects to the wrong host |
+| `AUTH_URL` | value | the app's public origin for sign-in callbacks and guest links | sign-in redirects to the wrong host; group and pick links point at `0.0.0.0:3000` |
 | `AUTH_TRUST_HOST` | value | trusting the Container Apps proxy's host header | sign-in rejects requests |
 | `CLASSROOM_AI_URL` | value | the vision API's base URL, ending in `/v1` (receipts/parse.md) | every scan returns 503 |
 | `CLASSROOM_AI_KEY` | secret (`classroom-ai-key`) | the vision API key | every scan returns 503 |
