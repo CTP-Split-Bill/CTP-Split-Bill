@@ -3,6 +3,7 @@
 import { currentUserId } from "@project/auth";
 import { revalidatePath } from "next/cache";
 import { issuePickLink, revokePickLink, toApiError } from "@project/domain";
+import { publicUrl } from "../../../../../../lib/public-url";
 
 export const dynamic = "force-dynamic";
 
@@ -14,8 +15,7 @@ export async function POST(req: Request, { params }: Params) {
     const { id: receiptId, participantId } = await params;
     const token = await issuePickLink(me, receiptId, participantId);
     revalidatePath(`/api/receipts/${receiptId}`);
-    // The app has no configured public origin, so the link uses the request's.
-    const url = new URL(`/p/${token}`, req.url).toString();
+    const url = publicUrl(`/p/${token}`, req);
     // The raw token is in this body and nowhere else; never cache it.
     return Response.json({ url }, { headers: { "Cache-Control": "no-store" } });
   } catch (e) {

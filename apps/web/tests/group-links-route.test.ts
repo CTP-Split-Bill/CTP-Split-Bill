@@ -438,3 +438,27 @@ describe("anonymous group claim", () => {
     expect(await getError.json()).toEqual({ error: { code: "INTERNAL", message: "Something went wrong" } });
   });
 });
+
+describe("public origin (receipts/guest-picks.md)", () => {
+  it("builds group, redisplayed, claimed and personal links from AUTH_URL, not the proxied request", async () => {
+    vi.stubEnv("AUTH_URL", "https://split.example.com");
+    vi.stubEnv("AUTH_SECRET", "public-origin-test-secret");
+    try {
+      const behindProxy = (path: string, method = "GET", body?: unknown) =>
+        new Request(`http://0.0.0.0:3000${path}`, { method, ...(body === undefined ? {} : { body: JSON.stringify(body) }) });
+      const onPublicHost = /^https:\/\/split\.example\.com\/[gp]\/[A-Za-z0-9_-]{43}$/;
+      const issued = await (await owner.POST(behindProxy(`/api/receipts/${d.receipt.id}/group-link`, "POST"), receiptParams(d.receipt.id))).json();
+      expect(issued.url).toMatch(onPublicHost);
+      const shown = await (await owner.GET(behindProxy(`/api/receipts/${d.receipt.id}/group-link`), receiptParams(d.receipt.id))).json();
+      expect(shown.url).toBe(issued.url);
+      const token = new URL(issued.url).pathname.slice(3);
+      const claimed = await (await claimRoute.POST(behindProxy(`/api/groups/${token}/claim`, "POST", { participantId: d.sam.id }), tokenParams(token))).json();
+      expect(claimed.url).toMatch(onPublicHost);
+      const pick = await (await personal.POST(
+        behindProxy(`/api/receipts/${d.receipt.id}/participants/${d.maya.id}/pick-link`, "POST"), participantParams(d.receipt.id, d.maya.id))).json();
+      expect(pick.url).toMatch(onPublicHost);
+    } finally {
+      vi.unstubAllEnvs();
+    }
+  });
+});

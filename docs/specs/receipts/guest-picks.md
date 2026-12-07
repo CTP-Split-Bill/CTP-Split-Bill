@@ -63,7 +63,7 @@ what to pay without an account or a second link.
 - Owner routes use the normal ritual: identity, owner check, 404 for foreign or
   unknown receipts and participants. Both work on a receipt in any state, so
   the owner can still rotate or revoke after finalize. POST returns
-  `{ url }` once, built from the request's origin as `<origin>/p/<token>`; the
+  `{ url }` once as `<origin>/p/<token>`; the
   raw token is never readable again. DELETE clears only the hash and is
   idempotent; picks and picksSubmittedAt survive rotation and revocation
   (ADR-0017). Neither
@@ -436,8 +436,11 @@ deletes its line from this section.
   advance without either.
 - Issuing and revoking links leave the revision alone, so the owner can send
   links mid-edit without their next save returning 409.
-- The link is built from the request origin because the app has no configured
-  public origin; a proxied deployment would add one.
+- Every link's `<origin>` is `AUTH_URL`'s origin when that is set, otherwise
+  the request's. Behind the Container Apps proxy the request URL carries the
+  container's bind address (`0.0.0.0:3000`), so a link built from it would not
+  open on anyone's phone; `AUTH_URL` already holds the public origin for
+  sign-in (deploy.md).
 - One token per participant rather than per receipt, so a guest cannot pick
   for someone else and the owner can revoke one person.
 - One token for both phases instead of a separate share link, so there is one
