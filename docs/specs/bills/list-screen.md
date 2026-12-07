@@ -21,6 +21,9 @@ mis-tap.
 - apps/web/app/api/receipts/summary/route.ts: summary collection GET.
 - apps/web/app/page.tsx: home screen fetch and the signed-out landing.
 - apps/web/app/components/HowItWorks.tsx: client leaf for the landing's steps.
+- apps/web/app/hero/dinner.jpg: the hero photo, the StockCake JPG as it came.
+  Imported rather than served from `public/`, which middleware keeps behind
+  sign-in.
 - apps/web/app/globals.css: the entry sequence's animation tokens and
   keyframes (components.md, "Design tokens").
 - apps/web/app/lib/format.ts: summary to display-ready row props, grouping
@@ -181,26 +184,46 @@ mis-tap.
   (`app/error.tsx`) when the read fails.
 - The endpoint returns raw decimal and ISO date strings. The page formats
   money and dates before they reach `BillRow`.
-- `/` stays public (auth/sign-in.md). A signed-out visitor sees a short
-  landing, centered in the content column, with a Get Started button linking
-  to `/login`; the shell's header carries the Sign in button opposite the
-  home link ([components](../components.md), "The shell"). The summary query
-  never runs for them. The logo and the "Split Bill"
-  heading sit at the top of the screen, under the header. The tagline is the
-  three words "Scan", "Share" and "Settle", each hidden until its turn:
+- `/` stays public (auth/sign-in.md). A signed-out visitor sees a landing
+  with a Get Started button linking to `/login`; the shell's header carries
+  the Sign in button opposite the home link
+  ([components](../components.md), "The shell"). The summary query never runs
+  for them.
+
+### Landing hero
+
+- The landing opens on a hero: a photo of friends at dinner fills it edge to
+  edge, wider than the content column, from just under the header to a short
+  strip (3rem) above the bottom of the first screen, so the page's own canvas
+  shows below it and the visitor can tell the page goes on. The photo is
+  decorative (no alt text), is the first image the page asks for, and covers
+  the hero at any shape of screen, cropping rather than stretching.
+- A dark scrim over the photo keeps the text on it readable in light and dark
+  mode: "Split" and the tagline are white, "Bill" is teal, and the Get Started
+  button keeps its own colours.
+- On the photo, in a centred column: the logo, the "Split Bill" heading under
+  it, the Get Started button, and the line **"Making your night out
+  simpler"** under the button. The line arrives by being uncovered left to
+  right, as if written in.
+- The hero holds the screen while its last beats play out (below), then lets
+  the page go: the rest of the page scrolls up over the strip under it. Every
+  beat after the entry sequence is tied to the visitor's own scrolling, so
+  scrolling back up plays it backwards, and the page never scrolls itself.
+- "Scan", "Share" and "Settle" follow the hero, before How it works, each
+  hidden until the scroll brings it in:
   - From `md` up they stand in a row across the screen, wider than the
     content column and evenly spread, and fade up one after another, left to
-    right, once the figure above has settled.
-  - On a phone they run down the page below the Get Started button, a third
-    of a screen apart, the first just under it. Each one is blank until the scroll
-    lifts it, and the scroll is what fades it up: it surfaces over its own
-    stretch of scrolling rather than switching on, and is solid by the time
-    it reaches the upper part of the screen.
+    right, as the row scrolls into view.
+  - On a phone they run down the page, a third of a screen apart. Each one is
+    blank until the scroll lifts it, and the scroll is what fades it up: it
+    surfaces over its own stretch of scrolling rather than switching on, and
+    is solid by the time it reaches the upper part of the screen.
   A word arrives by fading up from nothing, rising a little as it comes.
 
 ### Entry sequence
 
-The landing assembles itself on arrival, in beats, each following the last:
+The landing assembles itself on arrival, in beats, each following the last.
+The photo is there from the start; the beats play over it.
 
 1. The logo appears alone on the screen, on the line the heading will take,
    growing into place.
@@ -209,17 +232,29 @@ The landing assembles itself on arrival, in beats, each following the last:
 3. "Split Bill" unfolds from the tear, out of the gap and into the halves'
    place.
 4. Teal falls through "Bill", top to bottom, until the whole word carries it.
-5. The halves slide back together behind the word, where they fade, as the
-   logo takes its place above the heading. On a wide screen the tagline's
-   three words then fade up after it, one at a time, left to right; a phone's
-   wait for the scroll instead. What is left is the resting landing.
+5. The halves slide back together under the word, fading as they meet, as
+   the logo takes its place above the heading.
+
+Then the width decides the rest:
+
+- **From `md` up**, with no scrolling: "Making your night out simpler" is
+  written in left to right low on the photo, near its bottom edge, then rises
+  to the photo's vertical centre, under Get Started. The first stretch of
+  scrolling (about a third of a screen) fades the logo out and lifts "Split
+  Bill" into its place; scrolling on lets the hero go.
+- **On a phone** the sequence stops at beat 5. The first stretch of
+  scrolling writes the line in left to right under Get Started; the next
+  fades the logo out and lifts "Split Bill" into its place; scrolling on lets
+  the hero go.
 
 The halves are decorative, and a narrow screen clips what they reach past
 rather than scrolling sideways. **With reduced motion requested there is no
-sequence**: the resting landing — logo, heading with "Bill" in teal, every
+sequence and the hero does not hold the screen**: the resting landing —
+photo, logo, heading with "Bill" in teal, Get Started, the line, and every
 tagline word at full size — is what the visitor gets, with the halves never
-shown. A browser that cannot tie an animation to the scroll shows the words
-rather than hiding them.
+shown, and the page scrolls normally. A browser that cannot tie an animation
+to the scroll shows the line and the words rather than hiding them, and keeps
+the logo.
 - Missing session identity returns 401. An unknown current user returns 401.
   Unexpected failures return the standard generic 500. Errors use
   `{ error: { code, message } }`; raw errors are not returned.
@@ -241,9 +276,8 @@ four numbered steps, each a title and a detail:
   text. A row of dots under the track marks the current step and jumps to any
   step. The track is wider than the content column but never scrolls the page
   sideways. Each change is announced to screen readers.
-- Below 768px the logo, the tagline and the Get Started button fill the
-  first screen on their own, and the steps are a stack the scroll takes the screen
-  over for. Its track is five viewports tall, so the stack pins to the top of
+- Below 768px the hero fills the first screen on its own, the tagline words
+  follow it, and the steps are a stack the scroll takes the screen over for. Its track is five viewports tall, so the stack pins to the top of
   the window across four viewports of scrolling, one per step, and lets the
   page go after the fourth card has been read. The track is wider than the
   content column but never scrolls the page sideways.
@@ -333,6 +367,9 @@ four numbered steps, each a title and a detail:
   `aria-expanded="false"` (open, with a plain heading, when it is the only
   section) and shows
   the empty state when there are no receipts.
+- home-page.test.ts renders the signed-out hero with the photo (decorative,
+  high fetch priority), "Making your night out simpler" after
+  Get Started, and Scan, Share and Settle outside the hero, after it.
 - Run `pnpm typecheck` and `pnpm build`.
 - Every section can be seen locally: `pnpm db:seed:examples` (dev running,
   signed in once) adds Taco Night (waiting on payment, 2 still owe $48.20),
@@ -348,9 +385,16 @@ four numbered steps, each a title and a detail:
   Delete separately; Enter on Delete opens the
   dialog, which keeps focus inside, Escape returns focus to that Delete, and
   the toast's Undo is reachable.
-- Open `/` signed out: the landing shows centered with a Get Started button
-  and the header's Sign in button at the top right, not an error; it fits at
-  375px with no horizontal scroll. At 1280px, clicking
+- Open `/` signed out: the hero photo is there at once, under the header,
+  with a strip of canvas below it on the first screen; Get Started and the
+  header's Sign in button show, not an error; it fits at 375px with no
+  horizontal scroll. At 1280px, without scrolling, the line is written in low
+  on the photo and rises under Get Started; scrolling fades the logo, lifts
+  "Split Bill" into its place, then the page moves on to Scan, Share, Settle.
+  At 375px the first scroll writes the line in, the next fades the logo and
+  lifts the heading, then the page moves on. Scroll back up at both widths:
+  the beats reverse. With reduced motion everything is in its resting place
+  and the page scrolls straight through. At 1280px, clicking
   the card moves it right through steps 1 to 4 and back to 1, and a dot jumps
   to its step. Repeat by keyboard.
 - At 375px: the logo screen stands alone, and scrolling takes the screen over
@@ -394,6 +438,17 @@ four numbered steps, each a title and a detail:
   presentational layer-2 component (components.md).
 - The landing steps render both layouts and CSS shows one, so the server
   markup is right at any width without measuring the screen.
+- The hero's scroll beats run on CSS scroll timelines over a pinned (sticky)
+  hero, not on script that listens to the scroll, so they cost nothing per
+  frame and cannot drift from the scroll position; the visitor's scroll is
+  never taken over, because a page that scrolls itself fights screen readers,
+  reduced motion and the visitor's own intent.
+- The photo ships as StockCake's own JPG (1024 × 1024, about 240 KB),
+  untouched. Their SVG of it is a traced copy whose flat patches of colour
+  read as blotches, and anything re-encoded from it kept them. One file
+  serves every width, so on a screen wider than 1024px the browser scales it
+  up; the scrim hides most of the softness. StockCake's licence
+  (stockcake.com/info/license) allows commercial use.
 - The phone stack is driven by scroll position rather than by a step it keeps
   of its own, because the two would drift: a tap that set the step would leave
   the page scrolled to another one. A tap scrolls, and the scroll decides.

@@ -115,6 +115,7 @@ and nowhere else.
 | `--color-danger` | `text-danger` | error text |
 | `--color-warning` | `text-warning`, `bg-warning` | waiting on someone else (guests picking, people who still owe) |
 | `--color-person-1` … `--color-person-6` / `--color-person-ink` | `bg-person-1` … `bg-person-6` / `text-person-ink` | avatar fills for people on a receipt, by roster position, and the initial on them; 1–4 also color the landing's steps (bills/list-screen.md); the same in both themes |
+| `--color-scrim` / `--color-on-photo` / `--color-brand-on-photo` | `bg-scrim` / `text-on-photo` / — | the darkening laid over a photo, and the white and bright teal that read on it (the landing hero, bills/list-screen.md); the same in both themes |
 | `--radius-card` | `rounded-card` | card corner radius |
 | `--font-sans` | `font-sans` | Satoshi, then the system UI font stack: body text, controls, amounts and toasts |
 | `--font-heading` | `font-heading` | Clash Display, then the system UI font stack: headings, card titles and the app name |
@@ -125,7 +126,10 @@ Motion a page reuses is a token too: an `--animate-*` entry in the same
 `@theme` block, named for the move it makes and carrying its own duration,
 easing and delay, with the keyframes beside it. Every element that wears one
 also answers `motion-reduce`. The landing's entry sequence is the set of them
-(bills/list-screen.md, "Entry sequence").
+(bills/list-screen.md, "Entry sequence"). The landing hero's moves are the
+exception: they belong to that one page and mostly run on the scroll, so they
+are `landing-*` classes beside their keyframes, written at rest and set
+moving only inside a `prefers-reduced-motion: no-preference` query.
 
 ### Fonts
 
@@ -204,7 +208,9 @@ resolves to the OS preference too.
 `layout.tsx` renders the shell around every page: a `canvas` background, a
 `surface` header bar, a single `<main>` content column (`max-w-2xl`), and one
 `Toaster`. Pages render inside that `<main>` and do not render their own
-header, `<main>` or toast host.
+header, `<main>` or toast host. The body clips sideways overflow, so a
+full-bleed band (`w-screen`, wider than the window wherever a scrollbar takes
+room) never scrolls the page sideways.
 
 - **The header** holds the logo and app name as a link to `/` on the left and the
   account slot on the right, at the edges of the window at every width rather

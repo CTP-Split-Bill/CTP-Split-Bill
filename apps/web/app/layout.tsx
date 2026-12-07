@@ -66,7 +66,9 @@ async function AccountSlot() {
 export default function RootLayout({ children }: { children: React.ReactNode }) {
   return (
     <html lang="en">
-      <body className="min-h-screen bg-canvas font-sans text-ink antialiased">
+      {/* Clipped sideways: a full-bleed band (`w-screen`) is wider than the
+          window wherever the scrollbar takes up room. */}
+      <body className="min-h-screen overflow-x-clip bg-canvas font-sans text-ink antialiased">
         <header className="border-b border-line bg-surface">
           <div className="flex items-center justify-between gap-4 px-4 py-2">
             <HomeLink />

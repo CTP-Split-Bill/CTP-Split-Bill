@@ -12,6 +12,8 @@ const mocks = vi.hoisted(() => ({
 vi.mock("@project/auth", () => ({ currentUserId: mocks.currentUserId }));
 vi.mock("@project/domain", () => ({ listReceiptSummaries: mocks.listReceiptSummaries }));
 vi.mock("next/navigation", () => ({ useRouter: () => ({ refresh() {} }) }));
+// Next imports an image as { src, … }; Vite as a bare URL. Shape them as Next does.
+vi.mock("../app/hero/dinner.jpg", () => ({ default: { src: "/_next/static/media/dinner.abc.jpg" } }));
 
 const { default: Home } = await import("../app/page");
 
@@ -31,6 +33,23 @@ describe("home page", () => {
     expect(html).toMatch(/<a[^>]*href="\/login"[^>]*>Get Started<\/a>/);
     expect(html).not.toContain("Your bills");
     expect(mocks.listReceiptSummaries).not.toHaveBeenCalled();
+  });
+
+  // bills/list-screen.md, "Landing hero": the photo behind the logo, heading,
+  // Get Started and the line, with Scan/Share/Settle following the hero.
+  it("opens the landing on the dinner photo, with the line under Get Started and the tagline after", async () => {
+    mocks.currentUserId.mockResolvedValue("");
+    const html = renderToStaticMarkup((await Home()) as ReactElement);
+    const [hero, after] = html.split("</section>");
+    expect(hero).toMatch(/<img[^>]*src="[^"]*dinner[^"]*\.jpg"[^>]*alt=""/);
+    expect(hero).toMatch(/fetchPriority="high"|fetchpriority="high"/);
+    expect(hero).toContain("landing-hero");
+    expect(hero.indexOf("Get Started")).toBeLessThan(hero.indexOf("Making your night out simpler"));
+    expect(hero).toMatch(/class="landing-line[^"]*"/);
+    for (const word of ["Scan", "Share", "Settle"]) {
+      expect(hero).not.toContain(`>${word}</span>`);
+      expect(after).toContain(`>${word}</span>`);
+    }
   });
 
   it("teaches a signed-out visitor the four steps in order, starting the sliding card on step 1", async () => {
