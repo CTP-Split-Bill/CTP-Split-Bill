@@ -221,10 +221,13 @@ header, `<main>` or toast host.
   on it; while it loads it shows a `Skeleton` the size of the menu trigger.
   - Guest `/p/` and `/g/` pages omit the slot, even with a session, as
     required by receipts/flow.md. Middleware replaces the internal guest-page
-    request header on every page request; the shell never trusts a browser's
-    supplied value. No session/profile query runs for this slot on guest pages.
-  - No session: the slot is empty and the header shows only the logo and app
-    name.
+    and page-path request headers on every page request; the shell never
+    trusts a browser's supplied value. No session/profile query runs for this
+    slot on guest pages.
+  - No session: the slot is a "Sign in" button linking to `/login`, opposite
+    the home link, and no profile query runs. On `/login` itself the slot is
+    empty, since that page is the sign-in card; the shell reads the stamped
+    page path to tell the two apart.
   - A session: the slot reads the profile in-process with `currentUserId()`
     and `getCurrentUser()`, the same query as
     [`GET /api/me`](auth/profile.md), and renders `UserMenu` with the
@@ -393,6 +396,11 @@ money and date values before they reach the presenter.
   Headings and the app name render in Clash Display, everything else in
   Satoshi, and columns of amounts stay aligned. With `cdn.fontshare.com`
   blocked, every page renders in the system UI font stack.
+- `apps/web/tests/shell.test.ts` renders the account slot with a mocked
+  session: signed out it is a "Sign in" link to `/login` with no profile
+  read, on `/login` and on a guest page it is empty, and with a session it is
+  `UserMenu`. It also asserts middleware stamps the request's own path over a
+  browser-supplied one.
 - Phone pass ([web](web.md)) at 375px, signed in with a long display name:
   no horizontal scroll, the name truncates, and the trigger and "Sign out"
   are at least 44px tall and work by tap.

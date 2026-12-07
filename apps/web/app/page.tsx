@@ -107,7 +107,7 @@ export default async function Home() {
             ))}
           </h2>
           <Button asChild className="mt-6 min-h-12 px-8 text-lg">
-            <a href={LOGIN_PATH}>Sign in</a>
+            <a href={LOGIN_PATH}>Get Started</a>
           </Button>
         </div>
         <HowItWorks />

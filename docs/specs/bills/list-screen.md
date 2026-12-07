@@ -182,15 +182,17 @@ mis-tap.
 - The endpoint returns raw decimal and ISO date strings. The page formats
   money and dates before they reach `BillRow`.
 - `/` stays public (auth/sign-in.md). A signed-out visitor sees a short
-  landing, centered in the content column, with a Sign in link to `/login`;
-  the summary query never runs for them. The logo and the "Split Bill"
+  landing, centered in the content column, with a Get Started button linking
+  to `/login`; the shell's header carries the Sign in button opposite the
+  home link ([components](../components.md), "The shell"). The summary query
+  never runs for them. The logo and the "Split Bill"
   heading sit at the top of the screen, under the header. The tagline is the
   three words "Scan", "Share" and "Settle", each hidden until its turn:
   - From `md` up they stand in a row across the screen, wider than the
     content column and evenly spread, and fade up one after another, left to
     right, once the figure above has settled.
-  - On a phone they run down the page below the Sign in link, a third of a
-    screen apart, the first just under it. Each one is blank until the scroll
+  - On a phone they run down the page below the Get Started button, a third
+    of a screen apart, the first just under it. Each one is blank until the scroll
     lifts it, and the scroll is what fades it up: it surfaces over its own
     stretch of scrolling rather than switching on, and is solid by the time
     it reaches the upper part of the screen.
@@ -224,8 +226,8 @@ rather than hiding them.
 
 ### Landing steps
 
-Below the landing's Sign in link, "How it works" teaches the app in four
-numbered steps, each a title and a detail:
+Below the landing's Get Started button, "How it works" teaches the app in
+four numbered steps, each a title and a detail:
 
 | # | Title | Detail |
 |---|---|---|
@@ -239,8 +241,8 @@ numbered steps, each a title and a detail:
   text. A row of dots under the track marks the current step and jumps to any
   step. The track is wider than the content column but never scrolls the page
   sideways. Each change is announced to screen readers.
-- Below 768px the logo, the tagline and the Sign in link fill the first
-  screen on their own, and the steps are a stack the scroll takes the screen
+- Below 768px the logo, the tagline and the Get Started button fill the
+  first screen on their own, and the steps are a stack the scroll takes the screen
   over for. Its track is five viewports tall, so the stack pins to the top of
   the window across four viewports of scrolling, one per step, and lets the
   page go after the fourth card has been read. The track is wider than the
@@ -289,7 +291,7 @@ numbered steps, each a title and a detail:
 | Finalized, no bills | Settled (collapsed) | Lunch · $12.00 / *muted* Finalized · Oct 30, 2026 |
 | Only settled receipts | Settled, open with a plain heading | — |
 | No owned, non-deleted receipts | — | Empty state with New receipt action |
-| Signed-out visitor opens `/` | — | Landing with a Sign in link; no error |
+| Signed-out visitor opens `/` | — | Landing with a Get Started button, Sign in in the header; no error |
 
 | Delete action | Result |
 |---|---|
@@ -346,8 +348,9 @@ numbered steps, each a title and a detail:
   Delete separately; Enter on Delete opens the
   dialog, which keeps focus inside, Escape returns focus to that Delete, and
   the toast's Undo is reachable.
-- Open `/` signed out: the landing shows centered with a Sign in link, not
-  an error; it fits at 375px with no horizontal scroll. At 1280px, clicking
+- Open `/` signed out: the landing shows centered with a Get Started button
+  and the header's Sign in button at the top right, not an error; it fits at
+  375px with no horizontal scroll. At 1280px, clicking
   the card moves it right through steps 1 to 4 and back to 1, and a dot jumps
   to its step. Repeat by keyboard.
 - At 375px: the logo screen stands alone, and scrolling takes the screen over

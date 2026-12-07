@@ -23,10 +23,12 @@ beforeEach(() => {
 });
 
 describe("home page", () => {
-  it("shows a signed-out visitor the landing with a sign-in link, without reading receipts", async () => {
+  // The shell's header carries "Sign in" (docs/specs/components.md, "The shell");
+  // the landing's own way in is the Get Started button.
+  it("shows a signed-out visitor the landing with a Get Started link, without reading receipts", async () => {
     mocks.currentUserId.mockResolvedValue("");
     const html = renderToStaticMarkup((await Home()) as ReactElement);
-    expect(html).toMatch(/<a[^>]*href="\/login"[^>]*>Sign in<\/a>/);
+    expect(html).toMatch(/<a[^>]*href="\/login"[^>]*>Get Started<\/a>/);
     expect(html).not.toContain("Your bills");
     expect(mocks.listReceiptSummaries).not.toHaveBeenCalled();
   });
