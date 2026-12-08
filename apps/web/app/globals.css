@@ -47,6 +47,12 @@
   --color-person-6: #f9a8d4;
   --color-person-ink: #1c1c1a;
 
+  /* Text over a photo (the landing hero), the same in both themes: the scrim
+     darkens the photo, white and a bright teal read on it. */
+  --color-scrim: rgb(0 0 0 / 0.55);
+  --color-on-photo: #ffffff;
+  --color-brand-on-photo: #2dd4bf;
+
   --radius-card: 0.75rem;
 
   --font-sans: "Satoshi", ui-sans-serif, system-ui, -apple-system, "Segoe UI", Roboto, sans-serif;
@@ -60,18 +66,11 @@
   --animate-unfold: unfold 650ms ease-out 500ms both;
   --animate-fill-down: fill-down 600ms ease-in-out 1s both;
   --animate-logo-settle: logo-settle 500ms cubic-bezier(0.34, 1.56, 0.64, 1) 1550ms both;
-
-  /* The tagline's words, left to right, once the figure above has taken shape.
-     Each takes its time arriving; a phone drives the same move from its own
-     scroll instead, where the scroll is the clock (page.tsx). */
-  --animate-word-1: word-in 1000ms ease-out 1900ms both;
-  --animate-word-2: word-in 1000ms ease-out 2350ms both;
-  --animate-word-3: word-in 1000ms ease-out 2800ms both;
 }
 
 /* The logo arrives whole, holds, tears apart about its own center, waits there
-   while the title unfolds and fills, then slides back behind the word and
-   fades. `--tear` is how far each half travels; the page sets it. */
+   while the title unfolds and fills, then slides back toward the word, fading
+   as it comes. `--tear` is how far each half travels; the page sets it. */
 @keyframes tear-left {
   0% {
     opacity: 0;
@@ -88,6 +87,10 @@
     opacity: 1;
     translate: calc(-1 * var(--tear));
     rotate: -6deg;
+  }
+  /* Gone before they meet: the word has no backing to hide them behind. */
+  95% {
+    opacity: 0;
   }
   100% {
     opacity: 0;
@@ -112,6 +115,9 @@
     opacity: 1;
     translate: var(--tear);
     rotate: 6deg;
+  }
+  95% {
+    opacity: 0;
   }
   100% {
     opacity: 0;
@@ -164,6 +170,120 @@
   to {
     opacity: 1;
     translate: 0 0;
+  }
+}
+
+/*
+ * The landing hero (bills/list-screen.md, "Landing hero" and "Entry
+ * sequence"). These moves belong to the one page, and most of them run on the
+ * root scroll rather than a clock, so they are classes here rather than
+ * --animate-* tokens. Outside the motion and scroll-timeline queries
+ * everything is at rest and nothing pins: that is the reduced-motion page,
+ * and the page a browser without scroll timelines gets.
+ */
+:root {
+  /* The first screen less the header (44px row + 1rem padding + 1px border)
+     and the strip of canvas left under the photo. */
+  --hero-height: calc(100svh - 3.8125rem - 3rem);
+}
+
+.landing-hero-track {
+  height: var(--hero-height);
+}
+
+.landing-hero {
+  position: sticky;
+  top: 0;
+  height: var(--hero-height);
+}
+
+@media (prefers-reduced-motion: no-preference) {
+  @supports (animation-timeline: scroll()) {
+    /* The extra height is the scroll the hero holds the screen for. */
+    .landing-hero-track {
+      height: calc(var(--hero-height) + 75svh);
+    }
+
+    /* Phone: the first stretch brings the line in a word at a time, each over
+       16svh and 6svh after the one before; the next stretch lifts the title. */
+    .landing-line-word {
+      animation: line-word-in linear both;
+      animation-timeline: scroll(root);
+      animation-range: calc(var(--word) * 6svh) calc(var(--word) * 6svh + 16svh);
+    }
+
+    .landing-logo-out,
+    .landing-title-up {
+      animation: logo-out linear both;
+      animation-timeline: scroll(root);
+      animation-range: 45svh 70svh;
+    }
+
+    .landing-title-up {
+      animation-name: title-up;
+    }
+
+    @media (min-width: 48rem) {
+      .landing-hero-track {
+        height: calc(var(--hero-height) + 35svh);
+      }
+
+      .landing-logo-out,
+      .landing-title-up {
+        animation-range: 0 30svh;
+      }
+    }
+  }
+
+  /* Wide screen: the line needs no scroll. Its words fade in low on the photo
+     once the logo has settled, 800ms each and 400ms apart, then the line
+     rises to its place under Get Started. The shorthand puts the timeline
+     back to the clock. */
+  @media (min-width: 48rem) {
+    .landing-line {
+      /* From its place, about 10rem below the hero's middle, to about 2rem
+         above the photo's bottom edge. */
+      --line-drop: max(0px, calc(var(--hero-height) / 2 - 12rem));
+      animation: line-rise 900ms ease-in-out 4700ms both;
+    }
+
+    .landing-line-word {
+      animation: line-word-in 800ms ease-out calc(2200ms + var(--word) * 400ms) both;
+    }
+  }
+}
+
+/* A plain fade: the heading font's spaces are too narrow for a word to
+   drift in without touching the one before it. */
+@keyframes line-word-in {
+  from {
+    opacity: 0;
+  }
+  to {
+    opacity: 1;
+  }
+}
+
+@keyframes line-rise {
+  from {
+    translate: 0 var(--line-drop);
+  }
+  to {
+    translate: 0 0;
+  }
+}
+
+@keyframes logo-out {
+  to {
+    opacity: 0;
+    scale: 0.8;
+  }
+}
+
+/* Into the logo's place: its 7rem plus the 1rem gap under it. */
+@keyframes title-up {
+  to {
+    translate: 0 -8rem;
   }
 }
 

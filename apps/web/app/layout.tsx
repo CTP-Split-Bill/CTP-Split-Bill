@@ -10,9 +10,10 @@ import { getCurrentUser } from "@project/domain";
 import { log } from "@project/log";
 import { HomeLink } from "./components/HomeLink";
 import { UserMenu } from "./components/UserMenu";
+import { Button } from "./components/ui/button";
 import { Skeleton } from "./components/ui/skeleton";
 import { Toaster } from "./components/ui/sonner";
-import { GUEST_PAGE_HEADER } from "./lib/page-access";
+import { GUEST_PAGE_HEADER, LOGIN_PATH, offersSignIn, PAGE_PATH_HEADER } from "./lib/page-access";
 import logo from "./logo.svg";
 import "./globals.css";
 
@@ -31,7 +32,8 @@ async function signOutAction() {
 // Streams in on its own so no page waits on the profile read. A failed read
 // still renders the menu, so sign-out stays reachable.
 async function AccountSlot() {
-  if ((await headers()).get(GUEST_PAGE_HEADER) === "1") return null;
+  const requestHeaders = await headers();
+  if (requestHeaders.get(GUEST_PAGE_HEADER) === "1") return null;
   let userId: string;
   try {
     userId = await currentUserId();
@@ -40,7 +42,16 @@ async function AccountSlot() {
     log.error({ err: error }, "header session read failed");
     return null;
   }
-  if (!userId) return null;
+  // Signed out: the slot is the way in, opposite the home link. The sign-in
+  // page itself offers it already, so there it stays empty.
+  if (!userId) {
+    if (!offersSignIn(requestHeaders.get(PAGE_PATH_HEADER) ?? "")) return null;
+    return (
+      <Button asChild variant="outline" className="min-h-11">
+        <a href={LOGIN_PATH}>Sign in</a>
+      </Button>
+    );
+  }
 
   let name = "Account";
   try {
@@ -55,7 +66,9 @@ async function AccountSlot() {
 export default function RootLayout({ children }: { children: React.ReactNode }) {
   return (
     <html lang="en">
-      <body className="min-h-screen bg-canvas font-sans text-ink antialiased">
+      {/* Clipped sideways: a full-bleed band (`w-screen`) is wider than the
+          window wherever the scrollbar takes up room. */}
+      <body className="min-h-screen overflow-x-clip bg-canvas font-sans text-ink antialiased">
         <header className="border-b border-line bg-surface">
           <div className="flex items-center justify-between gap-4 px-4 py-2">
             <HomeLink />

@@ -324,7 +324,13 @@ function PhoneStack() {
               return (
                 // One cell for the whole stack, so each card tears away over
                 // the next and the cell keeps the height of the card below.
-                <div key={title} className="relative col-start-1 row-start-1" style={{ zIndex: STEPS.length - index }}>
+                // A torn card's cell still covers the stack from above, so it
+                // lets taps through to the live card under it.
+                <div
+                  key={title}
+                  className={`relative col-start-1 row-start-1 ${index < step ? "pointer-events-none" : ""}`}
+                  style={{ zIndex: STEPS.length - index }}
+                >
                   {index < step ? (
                     <TornCard index={index} />
                   ) : live && !last ? (

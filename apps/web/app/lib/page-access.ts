@@ -4,9 +4,17 @@
 export const LOGIN_PATH = "/login";
 const PUBLIC_PAGES = new Set(["/"]);
 export const GUEST_PAGE_HEADER = "x-split-bill-guest-page";
+export const PAGE_PATH_HEADER = "x-split-bill-path";
 
 export function isGuestPage(pathname: string): boolean {
   return pathname.startsWith("/p/") || pathname.startsWith("/g/");
+}
+
+// Whether the shell offers a signed-out visitor sign-in: everywhere they can
+// reach except /login, which is the sign-in card itself, and guest pages,
+// which never show an account at all.
+export function offersSignIn(pathname: string): boolean {
+  return pathname !== LOGIN_PATH && !isGuestPage(pathname);
 }
 
 // Only same-origin paths survive; anything else (absolute or protocol-relative
