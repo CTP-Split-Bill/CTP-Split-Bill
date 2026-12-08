@@ -44,8 +44,11 @@ describe("home page", () => {
     expect(hero).toMatch(/<img[^>]*src="[^"]*dinner[^"]*\.jpg"[^>]*alt=""/);
     expect(hero).toMatch(/fetchPriority="high"|fetchpriority="high"/);
     expect(hero).toContain("landing-hero");
-    expect(hero.indexOf("Get Started")).toBeLessThan(hero.indexOf("Making your night out simpler"));
-    expect(hero).toMatch(/class="landing-line[^"]*"/);
+    // The line comes in a word at a time, so each word is its own span, in order.
+    const line = hero.slice(hero.indexOf("Get Started"));
+    const words = [...line.matchAll(/class="landing-line-word[^"]*"[^>]*>([^<]+)<\/span>/g)].map((m) => m[1]);
+    expect(words).toEqual(["Making", "your", "night", "out", "simpler"]);
+    expect(line).toMatch(/class="landing-line[ "]/);
     for (const word of ["Scan", "Share", "Settle"]) {
       expect(hero).not.toContain(`>${word}</span>`);
       expect(after).toContain(`>${word}</span>`);

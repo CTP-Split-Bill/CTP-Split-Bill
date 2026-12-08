@@ -1,6 +1,6 @@
 // Home: the signed-in organizer's receipts grouped by what each needs next, or the public landing
 // for a signed-out visitor. Spec: docs/specs/bills/list-screen.md.
-import { Suspense } from "react";
+import { type CSSProperties, Fragment, Suspense } from "react";
 import { preload } from "react-dom";
 import { currentUserId } from "@project/auth";
 import { listReceiptSummaries } from "@project/domain";
@@ -27,6 +27,9 @@ const NEW_RECEIPT_HREF = "/receipts/new";
 const TEAR_HALF = "pointer-events-none absolute top-1/2 left-1/2 -mt-14 -ml-14 size-28 opacity-0 motion-reduce:animate-none";
 
 const TAGLINE_WORDS = ["Scan", "Share", "Settle"];
+
+// The line under Get Started, a word at a time.
+const LINE_WORDS = ["Making", "your", "night", "out", "simpler"];
 
 // Each word waits its turn, and the scroll is the clock: the word carries its
 // own view timeline and fades up over a stretch of it, starting once it has
@@ -120,7 +123,16 @@ export default async function Home() {
               <Button asChild className="mt-2 min-h-12 px-8 text-lg">
                 <a href={LOGIN_PATH}>Get Started</a>
               </Button>
-              <p className="landing-line font-heading text-xl font-medium md:text-2xl">Making your night out simpler</p>
+              {/* Each word fades in on its own, left to right; `--word` is its
+                  place in line, which globals.css turns into its start time. */}
+              <p className="landing-line font-heading text-xl font-medium md:text-2xl">
+                {LINE_WORDS.map((word, index) => (
+                  <Fragment key={word}>
+                    {index > 0 && " "}
+                    <span className="landing-line-word inline-block" style={{ "--word": index } as CSSProperties}>{word}</span>
+                  </Fragment>
+                ))}
+              </p>
             </div>
           </section>
         </div>

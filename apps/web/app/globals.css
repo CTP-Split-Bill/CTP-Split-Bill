@@ -201,21 +201,22 @@
   @supports (animation-timeline: scroll()) {
     /* The extra height is the scroll the hero holds the screen for. */
     .landing-hero-track {
-      height: calc(var(--hero-height) + 60svh);
+      height: calc(var(--hero-height) + 75svh);
     }
 
-    /* Phone: the first stretch writes the line, the next lifts the title. */
-    .landing-line {
-      animation: line-write linear both;
+    /* Phone: the first stretch brings the line in a word at a time, each over
+       16svh and 6svh after the one before; the next stretch lifts the title. */
+    .landing-line-word {
+      animation: line-word-in linear both;
       animation-timeline: scroll(root);
-      animation-range: 0 25svh;
+      animation-range: calc(var(--word) * 6svh) calc(var(--word) * 6svh + 16svh);
     }
 
     .landing-logo-out,
     .landing-title-up {
       animation: logo-out linear both;
       animation-timeline: scroll(root);
-      animation-range: 30svh 55svh;
+      animation-range: 45svh 70svh;
     }
 
     .landing-title-up {
@@ -234,28 +235,32 @@
     }
   }
 
-  /* Wide screen: the line needs no scroll. Written in low on the photo once
-     the logo has settled, then risen to its place under Get Started. The
-     shorthand puts the timeline back to the clock. */
+  /* Wide screen: the line needs no scroll. Its words fade in low on the photo
+     once the logo has settled, 800ms each and 400ms apart, then the line
+     rises to its place under Get Started. The shorthand puts the timeline
+     back to the clock. */
   @media (min-width: 48rem) {
     .landing-line {
       /* From its place, about 10rem below the hero's middle, to about 2rem
          above the photo's bottom edge. */
       --line-drop: max(0px, calc(var(--hero-height) / 2 - 12rem));
-      animation:
-        line-write 900ms ease-out 2200ms both,
-        line-rise 900ms ease-in-out 3300ms both;
+      animation: line-rise 900ms ease-in-out 4700ms both;
+    }
+
+    .landing-line-word {
+      animation: line-word-in 800ms ease-out calc(2200ms + var(--word) * 400ms) both;
     }
   }
 }
 
-/* Uncovered left to right, as if written in. */
-@keyframes line-write {
+/* A plain fade: the heading font's spaces are too narrow for a word to
+   drift in without touching the one before it. */
+@keyframes line-word-in {
   from {
-    clip-path: inset(-20% 100% -20% 0);
+    opacity: 0;
   }
   to {
-    clip-path: inset(-20% -2% -20% 0);
+    opacity: 1;
   }
 }
 

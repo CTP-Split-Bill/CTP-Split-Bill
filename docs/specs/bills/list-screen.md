@@ -203,8 +203,9 @@ mis-tap.
   button keeps its own colours.
 - On the photo, in a centred column: the logo, the "Split Bill" heading under
   it, the Get Started button, and the line **"Making your night out
-  simpler"** under the button. The line arrives by being uncovered left to
-  right, as if written in.
+  simpler"** under the button. The line arrives a word at a time, left to
+  right: each word fades in where it stands, starting before the word
+  before it has finished.
 - The hero holds the screen while its last beats play out (below), then lets
   the page go: the rest of the page scrolls up over the strip under it. Every
   beat after the entry sequence is tied to the visitor's own scrolling, so
@@ -237,13 +238,15 @@ The photo is there from the start; the beats play over it.
 
 Then the width decides the rest:
 
-- **From `md` up**, with no scrolling: "Making your night out simpler" is
-  written in left to right low on the photo, near its bottom edge, then rises
+- **From `md` up**, with no scrolling: "Making your night out simpler" fades
+  in word by word low on the photo, near its bottom edge (about 2.4 seconds
+  from first word to last word solid), then rises
   to the photo's vertical centre, under Get Started. The first stretch of
   scrolling (about a third of a screen) fades the logo out and lifts "Split
   Bill" into its place; scrolling on lets the hero go.
 - **On a phone** the sequence stops at beat 5. The first stretch of
-  scrolling writes the line in left to right under Get Started; the next
+  scrolling (about two fifths of a screen) fades the line in word by word
+  under Get Started; the next
   fades the logo out and lifts "Split Bill" into its place; scrolling on lets
   the hero go.
 
@@ -369,7 +372,7 @@ four numbered steps, each a title and a detail:
   the empty state when there are no receipts.
 - home-page.test.ts renders the signed-out hero with the photo (decorative,
   high fetch priority), "Making your night out simpler" after
-  Get Started, and Scan, Share and Settle outside the hero, after it.
+  Get Started with each word its own span, in order, and Scan, Share and Settle outside the hero, after it.
 - Run `pnpm typecheck` and `pnpm build`.
 - Every section can be seen locally: `pnpm db:seed:examples` (dev running,
   signed in once) adds Taco Night (waiting on payment, 2 still owe $48.20),
@@ -388,10 +391,11 @@ four numbered steps, each a title and a detail:
 - Open `/` signed out: the hero photo is there at once, under the header,
   with a strip of canvas below it on the first screen; Get Started and the
   header's Sign in button show, not an error; it fits at 375px with no
-  horizontal scroll. At 1280px, without scrolling, the line is written in low
-  on the photo and rises under Get Started; scrolling fades the logo, lifts
-  "Split Bill" into its place, then the page moves on to Scan, Share, Settle.
-  At 375px the first scroll writes the line in, the next fades the logo and
+  horizontal scroll. At 1280px, without scrolling, the line fades in word by
+  word low on the photo and rises under Get Started; scrolling fades the logo,
+  lifts "Split Bill" into its place, then the page moves on to Scan, Share,
+  Settle. At 375px the first scroll fades the line in word by word, the next
+  fades the logo and
   lifts the heading, then the page moves on. Scroll back up at both widths:
   the beats reverse. With reduced motion everything is in its resting place
   and the page scrolls straight through. At 1280px, clicking
