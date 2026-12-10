@@ -262,11 +262,9 @@ any size) and every card carry a slight bevel: a 1px lit line along the
 inside of the top edge and a 2px shade along the inside of the bottom. A
 card is `Card`, or any panel built from `rounded-card` with a border, so a
 new panel gets it without opting in. `ghost` and `link` buttons have no
-surface and no bevel. The button split's fill sits inside the bevel: on
-`outline` and `secondary` buttons it is uncovered upward from just above
-the bottom shade, never passing over it, and fills to the top edge; on `default` and
-`destructive` it rises carrying the same edges. The hover line runs above
-the bottom shade, so the bevel is unbroken across both halves. The bevel adds to a card's own shadow and to focus
+surface and no bevel. The button split's fill stops just above the
+bevel's bottom shade and reaches the top edge, and the hover line runs
+above the shade, so the shade is unbroken across both halves. The bevel adds to a card's own shadow and to focus
 rings rather than replacing them. In dark mode the lit line is fainter and
 the shade deeper, since a bright edge glows on a dark surface.
 
@@ -298,8 +296,9 @@ word.
 - **With a mouse** (`hover: hover` and a fine pointer): at rest the button
   looks as it does today. On hover a solid line of the split color appears
   whole along the bottom of the left half, then slides along the bottom
-  edge into the right half while that half fills upward with the same
-  color to the diagonal, so the fill absorbs the line; the line never grows
+  edge into the right half while that half fills with the same color,
+  opening from the center diagonal out to the right edge, so the fill
+  absorbs the line; the line never grows
   or shrinks on the way. The left half keeps the hover color. It takes
   about 400ms and runs backwards when the pointer leaves. Keyboard focus shows the same split as
   hover. Pressing darkens the right half and shades a 2px band along its

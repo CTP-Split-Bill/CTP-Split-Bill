@@ -200,8 +200,8 @@
 
   /* The bevel (components.md, "The bevel"): a lit top edge and a shaded
      bottom edge, drawn inside the box. Dark values follow below. */
-  --bevel-light: rgb(255 255 255 / 0.5);
-  --bevel-shade: rgb(0 0 0 / 0.35);
+  --bevel-light: rgb(255 255 255 / 0.1);
+  --bevel-shade: rgb(0 0 0 / 0.25);
   /* Its shape: top line, then bottom shade (offset, blur, color). Buttons,
      cards and the button split's fill all draw this one. */
   --bevel: inset 0 1px 1px var(--bevel-light), inset 0 -2px 1px var(--bevel-shade);
@@ -455,41 +455,26 @@
 
   /* Mouse: nothing at rest. On hover ::after, a solid line under the left
      half, appears whole at the left corner, then slides along the bottom
-     into the right half as ::before, the right half's fill, rises behind
-     it; the line ends inside the fill, in the same color, so the fill
-     absorbs it. Leaving runs it backwards: the fill drops, the line slides
-     back out and fades. */
+     into the right half as ::before, the right half's fill, opens from the
+     center diagonal out to the right edge; the line ends inside the fill,
+     in the same color, so the fill absorbs it. Leaving runs it backwards:
+     the fill closes back onto the diagonal, the line slides back out and
+     fades. */
   @media (hover: hover) and (pointer: fine) {
-    [data-slot="button"]:is([data-variant="default"], [data-variant="destructive"], [data-variant="outline"], [data-variant="secondary"]):not([data-size^="icon"])::before {
-      clip-path: polygon(55% 0, 100% 0, 100% 100%, 45% 100%);
-      translate: 0 100%;
-      transition: translate 200ms ease-in;
-      /* The fill paints over the button's bevel, so it carries the bevel
-         itself, landing on the button's edges once it has risen. */
-      box-shadow: var(--bevel);
-    }
-    [data-slot="button"]:is([data-variant="default"], [data-variant="destructive"], [data-variant="outline"], [data-variant="secondary"]):not([data-size^="icon"]):is(:hover, :focus-visible)::before {
-      translate: 0 0;
-      transition: translate 380ms ease-in-out 180ms;
-    }
-
-    /* Outline and secondary (Delete, Back): the fill stays put inside the
-       bevel and is uncovered upward instead, so it never passes over the
-       bevel's edges. Its top edge climbs from the bottom along the
-       diagonal; the rest shape collapses it onto the fill's bottom edge.
-       The fill reaches the top edge; --fill-bottom is the gap left for the
-       bevel's bottom shade. */
-    [data-slot="button"]:is([data-variant="outline"], [data-variant="secondary"]):not([data-size^="icon"]) {
+    /* The fill stays put and is uncovered sideways. At rest its two right
+       corners sit on the diagonal (55% at the top, 45% at the bottom), so
+       it is a sliver with no width; on hover they move out to the right
+       edge. --fill-bottom is the gap left for the bevel's bottom shade. */
+    [data-slot="button"]:is([data-variant="default"], [data-variant="destructive"], [data-variant="outline"], [data-variant="secondary"]):not([data-size^="icon"]) {
       --fill-bottom: 2px;
     }
-    [data-slot="button"]:is([data-variant="outline"], [data-variant="secondary"]):not([data-size^="icon"])::before {
+    [data-slot="button"]:is([data-variant="default"], [data-variant="destructive"], [data-variant="outline"], [data-variant="secondary"]):not([data-size^="icon"])::before {
       inset: 0 0 var(--fill-bottom) 0;
       translate: none;
-      box-shadow: none;
-      clip-path: polygon(45% 100%, 100% 100%, 100% 100%, 45% 100%);
+      clip-path: polygon(55% 0, 55% 0, 45% 100%, 45% 100%);
       transition: clip-path 200ms ease-in;
     }
-    [data-slot="button"]:is([data-variant="outline"], [data-variant="secondary"]):not([data-size^="icon"]):is(:hover, :focus-visible)::before {
+    [data-slot="button"]:is([data-variant="default"], [data-variant="destructive"], [data-variant="outline"], [data-variant="secondary"]):not([data-size^="icon"]):is(:hover, :focus-visible)::before {
       clip-path: polygon(55% 0, 100% 0, 100% 100%, 45% 100%);
       transition: clip-path 450ms ease-in-out 180ms;
     }
@@ -498,17 +483,20 @@
       /* Above the bevel's 2px bottom shade, so the line never covers it. */
       inset: auto auto var(--fill-bottom, 2px) 0;
       clip-path: none;
-      width: 30%;
+      width: 15%;
       height: 2px;
       background: var(--split);
       opacity: 0;
-      transition: translate 220ms ease-in 120ms, opacity 100ms linear 340ms;
+      transition: left 220ms ease-in 120ms, opacity 100ms linear 340ms;
     }
     [data-slot="button"]:is([data-variant="default"], [data-variant="destructive"], [data-variant="outline"], [data-variant="secondary"]):not([data-size^="icon"]):is(:hover, :focus-visible)::after {
-      /* Past the diagonal's foot (45% of the button), inside the fill. */
-      translate: 155% 0;
+      /* Where the line's left end stops, as a share of the button: past the
+         diagonal's foot (45%), so the fill absorbs it. Measured on the
+         button, not the line, so it holds whatever the line's width; keep
+         this plus the width under 100%. */
+      left: 50%;
       opacity: 1;
-      transition: opacity 100ms linear, translate 260ms ease-in-out 140ms;
+      transition: opacity 100ms linear, left 370ms ease-in-out 10ms;
     }
     /* Press: the right half darkens a little, so it stays apart from the
        left, with a shadow along its top edge, as if pressed in. A button
@@ -534,7 +522,7 @@
       transition: translate 120ms ease-out;
     }
     [data-slot="button"]:is([data-variant="default"], [data-variant="destructive"], [data-variant="outline"], [data-variant="secondary"]):not([data-size^="icon"]):active::after {
-      background: linear-gradient(to bottom, rgb(0 0 0 / 0.3) 0 2px, var(--split-edge) 2px);
+      background: linear-gradient(to bottom, rgb(0 0 0 / 0.3) 0 1px, var(--split-edge) 1px);
       translate: 0 0;
       /* Risen, it covers the button's bevel, so it carries its own. */
       box-shadow: var(--bevel);
