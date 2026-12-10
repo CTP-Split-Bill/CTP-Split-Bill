@@ -115,6 +115,7 @@ and nowhere else.
 | `--color-danger` | `text-danger` | error text |
 | `--color-warning` | `text-warning`, `bg-warning` | waiting on someone else (guests picking, people who still owe) |
 | `--color-person-1` … `--color-person-6` / `--color-person-ink` | `bg-person-1` … `bg-person-6` / `text-person-ink` | avatar fills for people on a receipt, by roster position, and the initial on them; 1–4 also color the landing's steps (bills/list-screen.md); the same in both themes |
+| `--color-brand-deep` / `--color-danger-deep` / `--color-brand-tint` / `--color-danger-tint`; `--color-brand-edge` / `--color-danger-edge` | — | the button split colors, and the right-hand edge of the touch border (see "The split" under Button); danger-tint is the bill card Delete's split |
 | `--color-scrim` / `--color-on-photo` / `--color-brand-on-photo` | `bg-scrim` / `text-on-photo` / — | the darkening laid over a photo, and the white and bright teal that read on it (the landing hero, bills/list-screen.md); the same in both themes |
 | `--radius-card` | `rounded-card` | card corner radius |
 | `--font-sans` | `font-sans` | Satoshi, then the system UI font stack: body text, controls, amounts and toasts |
@@ -254,6 +255,21 @@ room) never scrolls the page sideways.
   copy and never the error's message; retry refetches the server data and
   resets the boundary.
 
+### The bevel
+
+Buttons with a surface (`default`, `destructive`, `outline`, `secondary`,
+any size) and every card carry a slight bevel: a 1px lit line along the
+inside of the top edge and a 2px shade along the inside of the bottom. A
+card is `Card`, or any panel built from `rounded-card` with a border, so a
+new panel gets it without opting in. `ghost` and `link` buttons have no
+surface and no bevel. The button split's fill sits inside the bevel: on
+`outline` and `secondary` buttons it is uncovered upward from just above
+the bottom shade and never passes over the bevel; on `default` and
+`destructive` it rises carrying the same edges. The hover line runs above
+the bottom shade, so the bevel is unbroken across both halves. The bevel adds to a card's own shadow and to focus
+rings rather than replacing them. In dark mode the lit line is fainter and
+the shade deeper, since a bright edge glows on a dark surface.
+
 ## The primitives
 
 **`Card`** is a non-interactive container: a `card`-colored panel with a
@@ -269,7 +285,55 @@ only guard. `CardHeader` and `CardFooter` draw a divider only when given
 **`Button`** renders a `<button>` (or, with `asChild`, its single child via
 Radix `Slot`). Variants: `default`, `destructive`, `outline`, `secondary`,
 `ghost`, `link`; sizes `default`, `xs`, `sm`, `lg`, and the `icon*` sizes.
-It is a server-compatible component; the handler lives in its caller.
+Labels are bold. It is a server-compatible component; the handler lives in its caller.
+
+**The split.** Filled and outlined buttons (`default`, `destructive`,
+`outline`, `secondary`, at the text sizes) wear a second color, their
+*split color*, on top of the hover color they already change to. The split
+divides the button on a diagonal, like `| / |`: with a mouse the right half
+takes the split color, on touch the left half of the bottom border does. `ghost`, `link` and the `icon*` sizes keep only their
+existing hover, since a split reads as noise on a 36px square or a bare
+word.
+
+- **With a mouse** (`hover: hover` and a fine pointer): at rest the button
+  looks as it does today. On hover a solid line of the split color appears
+  whole along the bottom of the left half, then slides along the bottom
+  edge into the right half while that half fills upward with the same
+  color to the diagonal, so the fill absorbs the line; the line never grows
+  or shrinks on the way. The left half keeps the hover color. It takes
+  about 400ms and runs backwards when the pointer leaves. Keyboard focus shows the same split as
+  hover. Pressing darkens the right half and shades a 2px band along its
+  top edge, so that side reads as pressed in, while the left half stays as
+  it is; it springs back on release.
+- **On touch** (`hover: none`): at rest the button has a 4px bottom border
+  in two colors, split color under the left half and an edge color under
+  the right (darker than the button in light mode, lighter in dark mode, so
+  the two always differ), meeting on the same diagonal. On tap the right-side
+  border rises through the button along the diagonal, splitting it into
+  the two halves, with the same 2px pressed-in band along the right half's
+  top; both return on release. The press never delays the tap's action.
+- Split colors: a deeper teal for `default`, a deeper red for
+  `destructive`, and a mint green for `outline` and `secondary` (pale in
+  light mode, deep in dark mode). They are
+  tokens (`--color-brand-deep`, `--color-danger-deep`, `--color-brand-tint`),
+  checked for 4.5:1 contrast against the button's text in light and dark
+  mode, since the text sits across both halves.
+- A caller can give one button its own split by setting `--split` (the
+  hover fill and the left of the touch border) and `--split-edge` (the
+  right of the touch border and its tap fill) in its class. The bill
+  card's Delete ([bills/list-screen](bills/list-screen.md)) uses
+  `--color-danger-tint` for both, with plain danger on the left of its
+  touch border so its two colors stay apart. `--split-press` replaces the
+  darker press fill; Delete sets it to the same tint, so its press shows
+  only the shadow band and the red label keeps 4.5:1. The tint is a pale
+  red in light mode and a deep red in dark mode.
+- The label is never split, moved or recolored; only the background and
+  border behind it change. A disabled button shows no split and does not
+  press.
+- With reduced motion requested the split appears and disappears without
+  the line drawing in, and the press darkens the right half without moving
+  it.
+- `asChild` buttons (links such as Get Started) get the same treatment.
 
 **`DropdownMenu`** is Radix's menu: Enter, Space or ArrowDown on the trigger
 opens it and focuses the first item, arrow keys move between items, and
@@ -417,6 +481,14 @@ money and date values before they reach the presenter.
   menu, and the browser tab shows the logo.
 - Header logo pass: the yellow marks are absent at rest, spring up on hover
   and on keyboard focus, each rock in place on press, and end where `logo.svg` draws them.
+- Button split pass, at 1280px with a mouse: hovering Get Started shows a
+  solid line at the bottom left that slides into the right half and is
+  absorbed as that half fills to the diagonal;
+  pressing sinks only the right half. At 375px with touch emulation: the
+  two-color bottom border shows at rest, and a tap splits the button and
+  sinks the right half. A `ghost` icon button and a disabled button show
+  neither. With reduced motion, the colors appear with no draw-in and nothing
+  moves.
 
 ## Key ADRs
 

@@ -316,7 +316,11 @@ function BillCard({
             <Button
               ref={registerDelete}
               variant="outline"
-              className="min-h-11 flex-1 text-danger hover:bg-danger/10 hover:text-danger"
+              // Its split is danger-tint (components.md, "The split"), kept
+              // undarkened on press so the red label stays readable; on
+              // touch the left of the border is plain danger, so the two
+              // colors of the border stay apart.
+              className="min-h-11 flex-1 text-danger [--split-edge:var(--color-danger-tint)] [--split:var(--color-danger-tint)] [--split-press:var(--color-danger-tint)] hover:bg-danger/10 hover:text-danger [@media(hover:none)]:[--split:var(--color-danger)]"
               aria-label={`Delete ${item.name}`}
               onClick={onDelete}
             >

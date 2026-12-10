@@ -37,6 +37,18 @@
   /* Waiting on someone else: guests picking, people who still owe. */
   --color-warning: #b45309;
 
+  /* Button split colors (components.md, "The split"): the left half of a
+     hovered button, each 4.5:1 or better against that button's label. */
+  --color-brand-deep: #115e59;
+  --color-danger-deep: #912018;
+  --color-brand-tint: #a2f0cb;
+  --color-danger-tint: #fecdca;
+
+  /* The touch border's right half, and that half pressed: set apart from
+     the split color, and still readable under the label. */
+  --color-brand-edge: #083d39;
+  --color-danger-edge: #64130d;
+
   /* Avatar fills, by roster position; the same in both themes, with
      --color-person-ink for the initial on any of them. */
   --color-person-1: #7dd3c0;
@@ -185,6 +197,14 @@
   /* The first screen less the header (44px row + 1rem padding + 1px border)
      and the strip of canvas left under the photo. */
   --hero-height: calc(100svh - 3.8125rem - 3rem);
+
+  /* The bevel (components.md, "The bevel"): a lit top edge and a shaded
+     bottom edge, drawn inside the box. Dark values follow below. */
+  --bevel-light: rgb(255 255 255 / 0.5);
+  --bevel-shade: rgb(0 0 0 / 0.35);
+  /* Its shape: top line, then bottom shade (offset, blur, color). Buttons,
+     cards and the button split's fill all draw this one. */
+  --bevel: inset 0 1px 1px var(--bevel-light), inset 0 -2px 1px var(--bevel-shade);
 }
 
 .landing-hero-track {
@@ -298,6 +318,16 @@
     --color-brand-ink: #042f2e;
     --color-danger: #f97066;
     --color-warning: #fbbf24;
+    --color-brand-deep: #14b8a6;
+    --color-danger-deep: #b42318;
+    --color-brand-tint: #065f46;
+    --color-brand-edge: #99f6e4;
+    --color-danger-edge: #7a1a12;
+    /* Deep enough for the light danger label (4.9:1). */
+    --color-danger-tint: #5c120c;
+    /* The bevel reads by its shade on dark surfaces; a white edge glows. */
+    --bevel-light: rgb(255 255 255 / 0.07);
+    --bevel-shade: rgb(0 0 0 / 0.45);
   }
 }
 
@@ -353,4 +383,175 @@
   * { @apply border-border outline-ring/50; }
   /* shadcn's CardTitle is a div, so it is named by its slot. */
   h1, h2, h3, h4, h5, h6, [data-slot="card-title"] { @apply font-heading; }
+}
+
+/* The bevel on buttons with a surface and on every card: Card itself, and
+   the panels pages build from rounded-card with a border. It is written to
+   Tailwind's inset-shadow slot and box-shadow is rebuilt from all the
+   slots, so a card's own shadow-sm or a focus ring adds to the bevel
+   rather than replacing it. Components layer: a caller's utilities win. */
+@layer components {
+  :is([data-slot="button"]:is([data-variant="default"], [data-variant="destructive"], [data-variant="outline"], [data-variant="secondary"]), [data-slot="card"], .rounded-card.border) {
+    --tw-inset-shadow: var(--bevel);
+    box-shadow:
+      var(--tw-inset-shadow),
+      var(--tw-inset-ring-shadow, 0 0 #0000),
+      var(--tw-ring-offset-shadow, 0 0 #0000),
+      var(--tw-ring-shadow, 0 0 #0000),
+      var(--tw-shadow, 0 0 #0000);
+  }
+}
+
+/* The button split (components.md, "The split"). Keyed off the data
+   attributes Button stamps, so every Button, asChild links included, gets
+   it without a class. ::before is the split color (the left half of the
+   touch border, the right half under a mouse), ::after the right half's
+   edge or press; both sit under the label (z-index -1 inside the button's
+   own stacking context) and are cut on the same diagonal, so together they
+   read | / |. In the components layer, so a caller's utilities still win. */
+@layer components {
+  [data-slot="button"]:is([data-variant="default"], [data-variant="destructive"], [data-variant="outline"], [data-variant="secondary"]):not([data-size^="icon"]) {
+    --split-edge-depth: 4px;
+    position: relative;
+    isolation: isolate;
+    overflow: hidden;
+  }
+
+  [data-slot="button"][data-variant="default"] {
+    --split: var(--color-brand-deep);
+    --split-edge: var(--color-brand-edge);
+  }
+  [data-slot="button"][data-variant="destructive"] {
+    --split: var(--color-danger-deep);
+    --split-edge: var(--color-danger-edge);
+  }
+  [data-slot="button"]:is([data-variant="outline"], [data-variant="secondary"]) {
+    --split: var(--color-brand-tint);
+    --split-edge: color-mix(in srgb, var(--color-ink) 30%, var(--color-canvas));
+  }
+
+  [data-slot="button"]:is([data-variant="default"], [data-variant="destructive"], [data-variant="outline"], [data-variant="secondary"]):not([data-size^="icon"])::before,
+  [data-slot="button"]:is([data-variant="default"], [data-variant="destructive"], [data-variant="outline"], [data-variant="secondary"]):not([data-size^="icon"])::after {
+    content: "";
+    position: absolute;
+    inset: 0;
+    z-index: -1;
+    pointer-events: none;
+  }
+
+  /* Left half. At rest it is pushed down until only its top edge shows, as
+     a strip along the bottom from the left corner to the middle. */
+  [data-slot="button"]:is([data-variant="default"], [data-variant="destructive"], [data-variant="outline"], [data-variant="secondary"]):not([data-size^="icon"])::before {
+    background: var(--split);
+    clip-path: polygon(0 0, 55% 0, 45% 100%, 0 100%);
+    translate: 0 calc(100% - var(--split-edge-depth));
+    transform-origin: left;
+  }
+
+  /* Right half, on the same diagonal. */
+  [data-slot="button"]:is([data-variant="default"], [data-variant="destructive"], [data-variant="outline"], [data-variant="secondary"]):not([data-size^="icon"])::after {
+    clip-path: polygon(55% 0, 100% 0, 100% 100%, 45% 100%);
+  }
+
+  /* Mouse: nothing at rest. On hover ::after, a solid line under the left
+     half, appears whole at the left corner, then slides along the bottom
+     into the right half as ::before, the right half's fill, rises behind
+     it; the line ends inside the fill, in the same color, so the fill
+     absorbs it. Leaving runs it backwards: the fill drops, the line slides
+     back out and fades. */
+  @media (hover: hover) and (pointer: fine) {
+    [data-slot="button"]:is([data-variant="default"], [data-variant="destructive"], [data-variant="outline"], [data-variant="secondary"]):not([data-size^="icon"])::before {
+      clip-path: polygon(55% 0, 100% 0, 100% 100%, 45% 100%);
+      translate: 0 100%;
+      transition: translate 200ms ease-in;
+      /* The fill paints over the button's bevel, so it carries the bevel
+         itself, landing on the button's edges once it has risen. */
+      box-shadow: var(--bevel);
+    }
+    [data-slot="button"]:is([data-variant="default"], [data-variant="destructive"], [data-variant="outline"], [data-variant="secondary"]):not([data-size^="icon"]):is(:hover, :focus-visible)::before {
+      translate: 0 0;
+      transition: translate 380ms ease-in-out 180ms;
+    }
+
+    /* Outline and secondary (Delete, Back): the fill stays put inside the
+       bevel and is uncovered upward instead, so it never passes over the
+       bevel's edges. Its top edge climbs from the bottom along the
+       diagonal; the rest shape collapses it onto the fill's bottom edge.
+       --fill-top and --fill-bottom are the gaps left for the bevel's top
+       line and bottom shade. */
+    [data-slot="button"]:is([data-variant="default"],[data-variant="outline"], [data-variant="secondary"]):not([data-size^="icon"]) {
+      --fill-top: 1px;
+      --fill-bottom: 2px;
+    }
+    [data-slot="button"]:is([data-variant="outline"], [data-variant="secondary"]):not([data-size^="icon"])::before {
+      inset: var(--fill-top) 0 var(--fill-bottom) 0;
+      translate: none;
+      box-shadow: none;
+      clip-path: polygon(45% 100%, 100% 100%, 100% 100%, 45% 100%);
+      transition: clip-path 200ms ease-in;
+    }
+    [data-slot="button"]:is([data-variant="outline"], [data-variant="secondary"]):not([data-size^="icon"]):is(:hover, :focus-visible)::before {
+      clip-path: polygon(55% 0, 100% 0, 100% 100%, 45% 100%);
+      transition: clip-path 380ms ease-in-out 180ms;
+    }
+
+    [data-slot="button"]:is([data-variant="default"], [data-variant="destructive"], [data-variant="outline"], [data-variant="secondary"]):not([data-size^="icon"])::after {
+      /* Above the bevel's 2px bottom shade, so the line never covers it. */
+      inset: auto auto var(--fill-bottom, 2px) 0;
+      clip-path: none;
+      width: 30%;
+      height: 2px;
+      background: var(--split);
+      opacity: 0;
+      transition: translate 220ms ease-in 120ms, opacity 100ms linear 340ms;
+    }
+    [data-slot="button"]:is([data-variant="default"], [data-variant="destructive"], [data-variant="outline"], [data-variant="secondary"]):not([data-size^="icon"]):is(:hover, :focus-visible)::after {
+      /* Past the diagonal's foot (45% of the button), inside the fill. */
+      translate: 155% 0;
+      opacity: 1;
+      transition: opacity 100ms linear, translate 260ms ease-in-out 140ms;
+    }
+    /* Press: the right half darkens a little, so it stays apart from the
+       left, with a shadow along its top edge, as if pressed in. A button
+       whose label would lose contrast on the darker fill sets
+       --split-press to keep its own. */
+    [data-slot="button"]:is([data-variant="default"], [data-variant="destructive"], [data-variant="outline"], [data-variant="secondary"]):not([data-size^="icon"]):active::before {
+      background: linear-gradient(to bottom, rgb(0 0 0 / 0.35) 0 2px, transparent 2px) var(--split-press, color-mix(in srgb, var(--split) 88%, black));
+    }
+    /* The absorbed line would show as a lighter strip on the darkened half. */
+    [data-slot="button"]:is([data-variant="default"], [data-variant="destructive"], [data-variant="outline"], [data-variant="secondary"]):not([data-size^="icon"]):active::after {
+      opacity: 0;
+      transition: none;
+    }
+  }
+
+  /* Touch: a two-color bottom border at rest, the split color under the
+     left half and a darker edge under the right. A tap raises the right
+     border through the button to the diagonal, pressed in along its top. */
+  @media (hover: none) {
+    [data-slot="button"]:is([data-variant="default"], [data-variant="destructive"], [data-variant="outline"], [data-variant="secondary"]):not([data-size^="icon"])::after {
+      background: var(--split-edge);
+      translate: 0 calc(100% - var(--split-edge-depth));
+      transition: translate 120ms ease-out;
+    }
+    [data-slot="button"]:is([data-variant="default"], [data-variant="destructive"], [data-variant="outline"], [data-variant="secondary"]):not([data-size^="icon"]):active::after {
+      background: linear-gradient(to bottom, rgb(0 0 0 / 0.3) 0 2px, var(--split-edge) 2px);
+      translate: 0 0;
+      /* Risen, it covers the button's bevel, so it carries its own. */
+      box-shadow: var(--bevel);
+    }
+  }
+
+  [data-slot="button"]:is(:disabled, [aria-disabled="true"])::before,
+  [data-slot="button"]:is(:disabled, [aria-disabled="true"])::after {
+    display: none;
+  }
+
+  /* Reduced motion: the colors switch without drawing in or rising. */
+  @media (prefers-reduced-motion: reduce) {
+    [data-slot="button"]::before,
+    [data-slot="button"]::after {
+      transition: none !important;
+    }
+  }
 }
