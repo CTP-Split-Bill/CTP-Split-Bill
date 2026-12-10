@@ -264,7 +264,7 @@ card is `Card`, or any panel built from `rounded-card` with a border, so a
 new panel gets it without opting in. `ghost` and `link` buttons have no
 surface and no bevel. The button split's fill sits inside the bevel: on
 `outline` and `secondary` buttons it is uncovered upward from just above
-the bottom shade and never passes over the bevel; on `default` and
+the bottom shade, never passing over it, and fills to the top edge; on `default` and
 `destructive` it rises carrying the same edges. The hover line runs above
 the bottom shade, so the bevel is unbroken across both halves. The bevel adds to a card's own shadow and to focus
 rings rather than replacing them. In dark mode the lit line is fainter and

@@ -477,14 +477,13 @@
        bevel and is uncovered upward instead, so it never passes over the
        bevel's edges. Its top edge climbs from the bottom along the
        diagonal; the rest shape collapses it onto the fill's bottom edge.
-       --fill-top and --fill-bottom are the gaps left for the bevel's top
-       line and bottom shade. */
-    [data-slot="button"]:is([data-variant="default"],[data-variant="outline"], [data-variant="secondary"]):not([data-size^="icon"]) {
-      --fill-top: 1px;
+       The fill reaches the top edge; --fill-bottom is the gap left for the
+       bevel's bottom shade. */
+    [data-slot="button"]:is([data-variant="outline"], [data-variant="secondary"]):not([data-size^="icon"]) {
       --fill-bottom: 2px;
     }
     [data-slot="button"]:is([data-variant="outline"], [data-variant="secondary"]):not([data-size^="icon"])::before {
-      inset: var(--fill-top) 0 var(--fill-bottom) 0;
+      inset: 0 0 var(--fill-bottom) 0;
       translate: none;
       box-shadow: none;
       clip-path: polygon(45% 100%, 100% 100%, 100% 100%, 45% 100%);
@@ -492,7 +491,7 @@
     }
     [data-slot="button"]:is([data-variant="outline"], [data-variant="secondary"]):not([data-size^="icon"]):is(:hover, :focus-visible)::before {
       clip-path: polygon(55% 0, 100% 0, 100% 100%, 45% 100%);
-      transition: clip-path 380ms ease-in-out 180ms;
+      transition: clip-path 450ms ease-in-out 180ms;
     }
 
     [data-slot="button"]:is([data-variant="default"], [data-variant="destructive"], [data-variant="outline"], [data-variant="secondary"]):not([data-size^="icon"])::after {
