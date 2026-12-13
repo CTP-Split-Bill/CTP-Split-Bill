@@ -115,6 +115,7 @@ export function toEditorReceipt(r: {
 // The page's subtitle: after a failed scan there is nothing to fix, only
 // lines to type.
 export function subtitleFor(parseStatus: string): string {
+  if (parseStatus === "MANUAL") return "Type the lines from the receipt, then confirm.";
   return parseStatus === "FAILED"
     ? "The scan couldn't read this one. Type the lines from the receipt, then confirm."
     : "Fix anything the scan got wrong, then confirm.";

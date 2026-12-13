@@ -145,19 +145,23 @@ export async function startReceiptParsing(userId: string, receiptId: string, exp
     const started = await tx.receipt.updateMany({
       where: {
         ...scope, status: "DRAFT", revision: expectedRevision, picksOpenedAt: null,
+        imageBlobName: { not: null }, imageContentType: { not: null },
         OR: [{ parseStatus: { not: "PARSING" } }, { updatedAt: { lt: new Date(Date.now() - 300_000) } }],
       },
       data: { parseStatus: "PARSING", parseError: null, revision: { increment: 1 } },
     });
     if (!started.count) {
-      const receipt = await tx.receipt.findFirst({ where: scope, select: { status: true, picksOpenedAt: true } });
+      const receipt = await tx.receipt.findFirst({ where: scope, select: { status: true, picksOpenedAt: true, imageBlobName: true } });
       if (!receipt) throw new ApiError("NOT_FOUND", "Receipt not found", 404);
+      if (receipt.imageBlobName === null) throw new ApiError("CONFLICT", "This receipt has no photo to read", 409);
       if (receipt.status === "DRAFT" && receipt.picksOpenedAt !== null) throw pickingOpen();
       throw new ApiError("CONFLICT", "Receipt has changed or cannot be parsed; reload before retrying", 409);
     }
-    return tx.receipt.findFirstOrThrow({
+    const attempt = await tx.receipt.findFirstOrThrow({
       where: scope, select: { revision: true, imageBlobName: true, imageContentType: true },
     });
+    // The update above only matched a receipt with a photo.
+    return { revision: attempt.revision, imageBlobName: attempt.imageBlobName!, imageContentType: attempt.imageContentType! };
   });
 }
 

@@ -19,6 +19,8 @@ export type ScanView =
   | { kind: "start" }
   | { kind: "reading" }
   | { kind: "succeeded"; itemCount: number }
+  // Typed in by hand: no photo, nothing to read (receipts/manual-entry.md).
+  | { kind: "manual" }
   | { kind: "failed"; reason: FailReason };
 
 export const FAIL_MESSAGES: Record<FailReason, string> = {
@@ -35,6 +37,8 @@ export function viewFor(receipt: Pick<ScanReceipt, "parseStatus" | "updatedAt" |
       return now - Date.parse(receipt.updatedAt) > ABANDONED_MS ? { kind: "failed", reason: "abandoned" } : { kind: "reading" };
     case "SUCCEEDED":
       return { kind: "succeeded", itemCount: receipt.itemCount };
+    case "MANUAL":
+      return { kind: "manual" };
     default:
       return { kind: "failed", reason: "error" };
   }

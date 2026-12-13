@@ -29,16 +29,17 @@ it.skipIf(process.env.RECEIPT_UPLOAD_AZURITE !== "1")(
     });
     expect(body).not.toHaveProperty("imageBlobName");
     const saved = await prisma.receipt.findUniqueOrThrow({ where: { id: body.id } });
+    const blobName = saved.imageBlobName!;
     try {
-      expect(saved.imageBlobName).toBe(`${body.id}/_receipt_photo.png`);
-      const stored = await downloadAttachment(saved.imageBlobName);
+      expect(blobName).toBe(`${body.id}/_receipt_photo.png`);
+      const stored = await downloadAttachment(blobName);
       expect(stored).not.toBeNull();
       expect(stored!.contentType).toBe("image/png");
       expect(stored!.data).toEqual(bytes);
     } finally {
-      await deleteAttachment(saved.imageBlobName);
+      await deleteAttachment(blobName);
     }
-    expect(await downloadAttachment(saved.imageBlobName)).toBeNull();
+    expect(await downloadAttachment(blobName)).toBeNull();
   },
   30_000,
 );

@@ -198,6 +198,7 @@ describe("subtitle", () => {
   it("after a failed scan, asks for the lines to be typed instead of fixed", () => {
     expect(form.subtitleFor("FAILED")).toBe("The scan couldn't read this one. Type the lines from the receipt, then confirm.");
     expect(form.subtitleFor("SUCCEEDED")).toBe("Fix anything the scan got wrong, then confirm.");
+    expect(form.subtitleFor("MANUAL")).toBe("Type the lines from the receipt, then confirm.");
   });
 });
 

@@ -24,7 +24,9 @@ the draft before assigning costs and finalizing bills.
   identities receive 401 with the standard error envelope.
 - The body is multipart/form-data with exactly one field, a file named file.
   Malformed bodies, missing/duplicate files, text fields and extra fields return
-  400 INVALID_INPUT without a blob upload or receipt write.
+  400 INVALID_INPUT without a blob upload or receipt write. A JSON body creates
+  a photoless draft instead (receipts/manual-entry.md); any other content type
+  returns 400.
 - The file is nonempty and at most MAX_ATTACHMENT_BYTES (5 * 1024 * 1024 bytes).
   JPEG, PNG and WebP are supported. Declared MIME type and file signature agree;
   validation checks signatures rather than fully decoding the image.

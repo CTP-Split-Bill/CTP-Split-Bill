@@ -53,6 +53,18 @@ describe("step table", () => {
     });
   });
 
+  it("typed in by hand (MANUAL), not reviewed: Scan done, lands on Items", () => {
+    const r = receipt({ parseStatus: "MANUAL", reviewedAt: null, items: [] });
+    expect(states(r)).toEqual({ scan: "done", items: "current", assign: "locked", finalize: "locked" });
+    expect(landingStep(receiptSteps(r))).toBe("items");
+  });
+
+  it("MANUAL, items reviewed with someone else on the roster: Assign done like a scanned receipt", () => {
+    expect(states(receipt({ parseStatus: "MANUAL" }))).toEqual({
+      scan: "done", items: "done", assign: "done", finalize: "current",
+    });
+  });
+
   it("scan failed, items reviewed: Scan and Items done", () => {
     const s = states(receipt({ parseStatus: "FAILED", participants: [{ id: ORG }] }));
     expect(s.scan).toBe("done");

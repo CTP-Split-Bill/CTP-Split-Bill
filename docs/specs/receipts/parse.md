@@ -25,7 +25,9 @@ instead of entering every value by hand, then reviews them before splitting.
   returns 400. Unknown, foreign, missing and deleted receipts return 404.
 - Finalized receipts, stale revisions and receipts with picking open
   (receipts/guest-picks.md) return 409. An active PARSING receipt
-  returns 409. A PARSING attempt older than five minutes can be retried with
+  returns 409. A receipt with no photo (parse status MANUAL,
+  receipts/manual-entry.md) returns 409 "This receipt has no photo to read"
+  and changes nothing. A PARSING attempt older than five minutes can be retried with
   its current revision; the previous attempt loses permission to complete.
 - An atomic owner/DRAFT/revision check starts parsing, advances revision,
   records PARSING and clears the previous parser error. This commits before
@@ -87,6 +89,7 @@ instead of entering every value by hand, then reviews them before splitting.
 | Owned draft, current revision, readable photo | 200; unverified extracted items and SUCCEEDED |
 | Same revision submitted concurrently | One starts; the other gets 409 |
 | Finalized or actively parsing receipt | 409 |
+| Receipt typed in by hand (MANUAL, no photo) | 409; revision unchanged |
 | Vision returns invalid extraction or no usable item lines | 400; FAILED, existing corrections preserved |
 | Vision API fails, returns an oversized/empty response, or no JSON object | 503; FAILED, no partial data |
 | Abandoned PARSING attempt is older than five minutes | Current-revision retry starts a new attempt |

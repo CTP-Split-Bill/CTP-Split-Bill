@@ -71,7 +71,7 @@ describe("shrinking", () => {
 
 describe("upload responses", () => {
   it("201 goes to the scan step", () => {
-    expect(uploadOutcome(201, { id: "r1" })).toEqual({ kind: "scan", receiptId: "r1" });
+    expect(uploadOutcome(201, { id: "r1" })).toEqual({ kind: "created", receiptId: "r1" });
   });
 
   it("400 shows the API's message; 503 the storage message; 401 sign-in; others generic", () => {
@@ -98,6 +98,7 @@ describe("scan state", () => {
     expect(viewFor({ parseStatus: "PARSING", updatedAt: at(1000), itemCount: 0 }, now)).toEqual({ kind: "reading" });
     expect(viewFor({ parseStatus: "SUCCEEDED", updatedAt: at(0), itemCount: 4 }, now)).toEqual({ kind: "succeeded", itemCount: 4 });
     expect(viewFor({ parseStatus: "FAILED", updatedAt: at(0), itemCount: 0 }, now)).toEqual({ kind: "failed", reason: "error" });
+    expect(viewFor({ parseStatus: "MANUAL", updatedAt: at(0), itemCount: 0 }, now)).toEqual({ kind: "manual" });
   });
 
   it("treats a parse running for more than five minutes as abandoned", () => {
@@ -125,16 +126,26 @@ describe("scan state", () => {
 });
 
 describe("renders", () => {
-  it("upload form: Take photo (touch only, camera) and Choose from library (no capture)", () => {
+  it("upload form: Scan a receipt (collapsed photo sources) and Enter by hand; camera and library inputs", () => {
     const html = renderToStaticMarkup(h(UploadForm));
-    expect(html).toMatch(/<button[^>]*class="[^"]*hidden[^"]*pointer-coarse:inline-flex[^"]*"[^>]*>Take photo<\/button>/);
-    expect(html).toMatch(/<button[^>]*>Choose from library<\/button>/);
+    expect(html).toMatch(/<button[^>]*aria-expanded="false"[^>]*aria-controls="photo-sources"[^>]*>.*<svg[^>]*aria-hidden="true".*Scan a receipt<\/button>/);
+    expect(html).toMatch(/<button[^>]*>.*<svg.*Enter by hand<\/button>/);
+    // Take photo / Upload photo appear only after Scan a receipt is pressed on a touch device.
+    expect(html).not.toContain("Take photo");
+    expect(html).not.toContain("Upload photo");
     expect(html).toMatch(/<input[^>]*capture="environment"[^>]*data-input="camera"/);
     const library = html.match(/<input[^>]*data-input="library"[^>]*>/)![0];
     expect(library).not.toContain("capture");
     expect(library).toContain('accept="image/jpeg,image/png,image/webp"');
     expect(library).toContain('tabindex="-1"');
     expect(html).not.toContain("Scan this receipt");
+  });
+
+  it("manual: says there is no photo and links to Items, with no retry", () => {
+    const html = renderToStaticMarkup(h(ScanPanel, { view: { kind: "manual" }, itemsHref: "/receipts/r1/items", onTryAgain() {} }));
+    expect(html).toContain("No photo — this receipt is entered by hand");
+    expect(html).toMatch(/<a[^>]*href="\/receipts\/r1\/items"[^>]*>Go to items<\/a>/);
+    expect(html).not.toContain("Try again");
   });
 
   it("reading: a status region with a decorative spinner that respects reduced motion", () => {

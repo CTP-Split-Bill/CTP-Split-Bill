@@ -1,10 +1,12 @@
 // GET /api/receipts - List the organizer's receipt history.
-// POST /api/receipts - Upload a receipt photo and create an organizer-owned draft.
+// POST /api/receipts - Create an organizer-owned draft: multipart uploads a
+// receipt photo (receipts/upload.md); JSON {} makes a photoless draft typed in
+// by hand (receipts/manual-entry.md).
 
 import { randomUUID } from "node:crypto";
 import { currentUserId } from "@project/auth";
 import {
-  apiError, createReceipt, listReceipts, requireReceiptUser, toApiError,
+  apiError, createManualReceipt, createReceipt, listReceipts, requireReceiptUser, toApiError,
   validateReceiptImage, validateReceiptUpload,
 } from "@project/domain";
 import { log } from "@project/log";
@@ -31,6 +33,11 @@ export async function POST(req: Request) {
   try {
     const userId = await currentUserId();
     await requireReceiptUser(userId);
+    const contentType = req.headers.get("content-type")?.split(";")[0].trim().toLowerCase() ?? "";
+    if (contentType === "application/json") return await createManual(req, userId);
+    if (contentType !== "multipart/form-data") {
+      return apiError("INVALID_INPUT", "Body must be multipart form data or JSON", 400);
+    }
     const form = await req.formData().catch(() => null);
     if (!form) {
       return apiError("INVALID_INPUT", "Body must be valid multipart form data", 400);
@@ -62,17 +69,30 @@ export async function POST(req: Request) {
       throw error;
     }
 
-    // Creation is durable; a cache failure must not turn success into a retry.
-    try {
-      revalidatePath("/api/receipts");
-    } catch (error) {
-      log.error({ err: error, receiptId }, "failed to revalidate receipt collection");
-    }
-    return Response.json(receipt, {
-      status: 201,
-      headers: { Location: `/api/receipts/${receipt.id}` },
-    });
+    return created(receipt);
   } catch (error) {
     return toApiError(error);
   }
+}
+
+// The body carries nothing on purpose: identity comes from the session and
+// every receipt field is entered on the Items step.
+async function createManual(req: Request, userId: string) {
+  const body = await req.json().catch(() => undefined);
+  const empty = typeof body === "object" && body !== null && !Array.isArray(body) && Object.keys(body).length === 0;
+  if (!empty) return apiError("INVALID_INPUT", "Body must be an empty JSON object", 400);
+  return created(await createManualReceipt(userId, randomUUID()));
+}
+
+function created(receipt: Awaited<ReturnType<typeof createReceipt>>) {
+  // Creation is durable; a cache failure must not turn success into a retry.
+  try {
+    revalidatePath("/api/receipts");
+  } catch (error) {
+    log.error({ err: error, receiptId: receipt.id }, "failed to revalidate receipt collection");
+  }
+  return Response.json(receipt, {
+    status: 201,
+    headers: { Location: `/api/receipts/${receipt.id}` },
+  });
 }

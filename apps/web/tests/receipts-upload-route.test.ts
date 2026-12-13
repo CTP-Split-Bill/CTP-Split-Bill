@@ -182,9 +182,10 @@ describe("receipt photo uploads", () => {
     }));
   });
 
-  it("rejects a JSON body", async () => {
+  // A JSON body is the photoless path (receipts-manual-route.test.ts).
+  it("rejects a body that is neither multipart nor JSON", async () => {
     await expectRejectedUpload(new Request("http://test/api/receipts", {
-      method: "POST", headers: { "Content-Type": "application/json" }, body: "{}",
+      method: "POST", headers: { "Content-Type": "text/plain" }, body: "{}",
     }));
   });
 
