@@ -80,6 +80,7 @@ enum ParseStatus {
   PARSING
   SUCCEEDED
   FAILED
+  MANUAL
 }
 
 enum SplitMode {
@@ -103,8 +104,9 @@ model Receipt {
   parseStatus ParseStatus   @default(NOT_STARTED) @map("parse_status")
   splitMode   SplitMode     @default(EVEN) @map("split_mode")
 
-  imageBlobName    String @map("image_blob_name")
-  imageContentType String @map("image_content_type")
+  // Both null on a receipt typed in by hand (parseStatus MANUAL).
+  imageBlobName    String? @map("image_blob_name")
+  imageContentType String? @map("image_content_type")
   extraction      Json?
   parseError      String? @map("parse_error")
 

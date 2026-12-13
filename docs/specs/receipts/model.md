@@ -29,8 +29,11 @@ each person owes without administering a reusable party or guest accounts.
 - Items store nullable OCR fields until correction. Decimal precisions are
   unchanged. Corrected replacement requires complete valid fields and clears
   individual assignments and shared allocations in one transaction.
-- DRAFT/FINALIZED is independent of NOT_STARTED/PARSING/SUCCEEDED/FAILED OCR
-  state. Failed parsing can be corrected manually. Parsing blocks draft edits.
+- DRAFT/FINALIZED is independent of NOT_STARTED/PARSING/SUCCEEDED/FAILED/MANUAL
+  OCR state. Failed parsing can be corrected manually. MANUAL marks a receipt
+  typed in by hand: it has no photo, so its image blob name and content type
+  are both null (a check constraint keeps them set or null together;
+  receipts/manual-entry.md). Parsing blocks draft edits.
 - Draft mutations advance revision under the receipt lock. Content/item/money
   corrections clear reviewedAt. Review confirmation validates receipt data.
   Finalization requires confirmation and the expected revision.

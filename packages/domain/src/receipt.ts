@@ -164,10 +164,14 @@ export async function getReceiptImage(userId: string, receiptId: string) {
     select: { imageBlobName: true, imageContentType: true },
   });
   if (!image) throw new ApiError("NOT_FOUND", "Receipt not found", 404);
+  // A receipt typed in by hand has no photo (receipts/manual-entry.md).
+  if (image.imageBlobName === null || image.imageContentType === null) {
+    throw new ApiError("NOT_FOUND", "This receipt has no photo", 404);
+  }
   if (!["image/jpeg", "image/png", "image/webp"].includes(image.imageContentType)) {
     throw new ApiError("INTERNAL", "Receipt image is unavailable", 500);
   }
-  return image;
+  return { imageBlobName: image.imageBlobName, imageContentType: image.imageContentType };
 }
 
 export async function updateReceipt(userId: string, receiptId: string, input: UpdateReceiptInput) {
@@ -267,9 +271,14 @@ export function validateReceiptImage(data: ArrayBuffer, contentType: string): vo
   }
 }
 
+// A photoless draft for a receipt typed in by hand (receipts/manual-entry.md).
+export async function createManualReceipt(userId: string, id: string) {
+  return createReceipt(userId, { id, imageBlobName: null, imageContentType: null });
+}
+
 export async function createReceipt(
   userId: string,
-  input: { id: string; imageBlobName: string; imageContentType: string },
+  input: { id: string; imageBlobName: string | null; imageContentType: string | null },
 ) {
   await requireReceiptUser(userId);
   const user = await prisma.user.findUniqueOrThrow({
@@ -285,6 +294,7 @@ export async function createReceipt(
         ownerId: userId,
         imageBlobName: input.imageBlobName,
         imageContentType: input.imageContentType,
+        parseStatus: input.imageBlobName === null ? "MANUAL" : "NOT_STARTED",
         participants: { create: { displayName: organizerName(user.name) } },
       },
       select: { participants: { select: { id: true } } },

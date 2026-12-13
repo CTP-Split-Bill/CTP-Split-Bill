@@ -16,6 +16,16 @@ export function ScanPanel({ view, itemsHref, onTryAgain }: { view: ScanView; ite
       </div>
     );
   }
+  if (view.kind === "manual") {
+    return (
+      <div className="space-y-4 rounded-card border border-line bg-surface p-6">
+        <p className="text-lg font-semibold">No photo — this receipt is entered by hand</p>
+        <Button asChild className="min-h-11">
+          <Link href={itemsHref}>Go to items</Link>
+        </Button>
+      </div>
+    );
+  }
   if (view.kind === "succeeded") {
     return (
       <div className="space-y-4 rounded-card border border-line bg-surface p-6">

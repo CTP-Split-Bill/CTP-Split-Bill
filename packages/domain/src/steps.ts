@@ -52,10 +52,12 @@ function itemsCovered(receipt: StepReceipt): boolean {
 export function receiptSteps(receipt: StepReceipt): Step[] {
   const finalized = receipt.status === "FINALIZED";
   const reviewed = receipt.reviewedAt !== null;
-  const scanFinished = receipt.parseStatus === "SUCCEEDED" || receipt.parseStatus === "FAILED";
+  // MANUAL: typed in by hand, no photo to scan (receipts/manual-entry.md).
+  const manual = receipt.parseStatus === "MANUAL";
+  const scanFinished = manual || receipt.parseStatus === "SUCCEEDED" || receipt.parseStatus === "FAILED";
   const others = receipt.participants.filter((p) => p.id !== receipt.organizerParticipantId).length;
 
-  const scanDone = receipt.parseStatus === "SUCCEEDED" || (receipt.parseStatus === "FAILED" && reviewed);
+  const scanDone = manual || receipt.parseStatus === "SUCCEEDED" || (receipt.parseStatus === "FAILED" && reviewed);
   const itemsDone = scanFinished && reviewed;
   const assignDone = itemsDone && others > 0 && itemsCovered(receipt);
 

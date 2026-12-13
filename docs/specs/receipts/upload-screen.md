@@ -40,17 +40,20 @@ type the items themselves instead of being stuck.
 - The page requires a signed-in user; the middleware sends signed-out
   visitors to `/login` and back (auth/sign-in.md). The home page's New
   receipt action links here.
-- Two buttons start it, each opening its own hidden file input that accepts
+- Two large side-by-side buttons start it, each an icon above its label:
+  **Scan a receipt** (camera icon) and **Enter by hand** (pencil icon;
+  receipts/manual-entry.md).
+- **Scan a receipt** works from two hidden file inputs that accept
   `image/jpeg`, `image/png` and `image/webp`:
-  - **Take photo** opens the camera directly (`capture="environment"`, the
-    back camera). It shows only on touch devices (`pointer: coarse`), since
-    elsewhere it would just open the file picker.
-  - **Choose from library** has no `capture`, so it opens the photo library
-    on a phone and the file picker on a computer. On a computer it is the
-    only button.
-  - The buttons are real `<button>`s that open their inputs, so both work by
-    keyboard and are announced by name; the inputs themselves are not in the
-    tab order.
+  - On a touch device (`pointer: coarse`) it toggles two choices below it,
+    and focus moves to the first: **Take photo** opens the camera directly
+    (`capture="environment"`, the back camera); **Upload photo** has no
+    `capture`, so it opens the photo library. The button has
+    `aria-expanded` and `aria-controls` for the choices.
+  - Elsewhere it opens the file picker directly, since `capture` does nothing
+    without a camera.
+  - Every control is a real `<button>`, so all of them work by keyboard and
+    are announced by name; the inputs themselves are not in the tab order.
 - Nothing is sent when a photo is chosen. The page replaces the buttons with a
   **preview** so the organizer can confirm it's the right receipt and that
   it's readable:
@@ -58,13 +61,13 @@ type the items themselves instead of being stuck.
     viewport's height, scaled to fit without cropping, with alt text
     "Receipt photo preview";
   - **Scan this receipt**, the primary button, which uploads it;
-  - **Choose a different photo**, which brings back Take photo and Choose
-    from library; picking a new photo replaces the preview.
+  - **Choose a different photo**, which brings back Scan a receipt and Enter
+    by hand; picking a new photo replaces the preview.
 - The preview shows the photo as chosen; shrinking happens after **Scan this
   receipt** is pressed. The preview's object URL is released when the photo
   is replaced or the page is left.
 - A file that isn't JPEG, PNG or WebP shows "Choose a JPEG, PNG or WebP
-  photo" inline instead of a preview, and the two buttons stay.
+  photo" inline instead of a preview, and the start buttons stay.
 - **Shrinking:** a photo over 5 MiB is redrawn on a canvas so its longest
   side is at most 2400 px, keeping its orientation, and saved as a JPEG at
   quality 0.85, then 0.7 if it is still over 5 MiB. Photos at or under
@@ -125,8 +128,9 @@ receipt's parse status:
 
 | State / input | Behavior |
 |---|---|
-| Phone: Take photo | The back camera opens; the photo taken shows in the preview |
-| Computer, open `/receipts/new` | Only Choose from library shows |
+| Phone: Scan a receipt | Take photo and Upload photo appear below it |
+| Phone: Scan a receipt, then Take photo | The back camera opens; the photo taken shows in the preview |
+| Computer: Scan a receipt | The file picker opens; no Take photo choice |
 | Choose a 2 MB JPEG | Preview with Scan this receipt and Choose a different photo; nothing uploaded yet |
 | Press Scan this receipt | 201; lands on `/receipts/<id>/scan`, which shows "Reading your receipt…" |
 | Press Choose a different photo and pick another | The preview shows the new photo; nothing uploaded |
@@ -148,27 +152,30 @@ receipt's parse status:
   or under 5 MiB left alone), that choosing a file sends nothing until Scan
   this receipt, the mapping from each parse status and each parse
   response to the screen, abandoned-PARSING detection, and static renders of
-  the upload form (Take photo's input has `capture="environment"`, Choose
-  from library's has none), the preview, reading, succeeded and failed states.
+  the upload form (Scan a receipt collapsed with `aria-expanded="false"`,
+  Enter by hand, the camera input has `capture="environment"`, the library
+  input has none), the preview, reading, succeeded, failed and manual states.
 - pnpm typecheck and pnpm build pass.
-- Drill (pnpm dev, signed in, after `pnpm ocr:setup`): choose
-  apps/web/tests/fixtures/receipt-ocr.png on `/receipts/new`, check the
+- Drill (pnpm dev, signed in, after `pnpm ocr:setup`): press Scan a receipt
+  and choose apps/web/tests/fixtures/receipt-ocr.png on `/receipts/new`, check the
   preview, swap it with Choose a different photo and back, then press Scan
   this receipt; the reading
   state shows with its spinner, then the Items step. Upload a photo with no text; the failed
   alert shows, and Enter items by hand opens Items.
-- Phone pass at 375px from web.md. On a real phone, Take photo opens the back
-  camera and Choose from library opens the photo library; a full-resolution
+- Phone pass at 375px from web.md. On a real phone, Scan a receipt shows
+  Take photo, which opens the back camera, and Upload photo, which opens the
+  photo library; a full-resolution
   photo taken with Take photo is shrunk, uploads and
   is read the right way up.
-- Keyboard-only pass: Tab to Choose from library, Enter, choose a file, Tab to Scan
+- Keyboard-only pass: Tab to Scan a receipt, Enter, choose a file, Tab to Scan
   this receipt, Enter; on failure, focus is on the message and Try again is reachable.
 
 ## Constraints & decisions
 
-- Two buttons instead of one input: on a phone, Take photo skips the
-  system's camera-or-library menu and makes the camera the obvious path. It
-  is hidden without a touch screen because `capture` does nothing there.
+- One camera button with an in-page Take photo / Upload photo choice, rather
+  than the system's file menu: the choice looks the same on every phone, and
+  Take photo goes straight to the camera. A computer skips the choice because
+  `capture` does nothing there.
 - The preview is a confirm step before anything is stored: a wrong or
   blurry photo is replaced for free, while an uploaded one creates a receipt
   that has to be deleted.
@@ -190,5 +197,5 @@ receipt's parse status:
 
 - Cropping, rotating, multiple photos per receipt, replacing the photo, and
   re-scanning a receipt that was read successfully.
-- Entering items without a photo; correcting items (receipts/edit.md and
+- Entering a receipt without a photo (receipts/manual-entry.md); correcting items (receipts/edit.md and
   receipts/items.md, on the Items step).

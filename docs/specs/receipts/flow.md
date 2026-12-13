@@ -72,7 +72,7 @@ step's state from receipt detail; no progress is stored.
 
 | Step | Route | Available when | Done when |
 |---|---|---|---|
-| Scan | `scan` | always | parse status is SUCCEEDED, or FAILED and `reviewedAt` is set |
+| Scan | `scan` | always | parse status is SUCCEEDED or MANUAL, or FAILED and `reviewedAt` is set |
 | Items | `items` | parse status is not NOT_STARTED or PARSING | `reviewedAt` is set |
 | Assign | `assign` | Items is done | at least one participant besides the organizer, and every item is covered for the split mode (below) |
 | Finalize | `finalize` | Assign is done | the receipt is FINALIZED |
@@ -80,6 +80,8 @@ step's state from receipt detail; no progress is stored.
 - After a FAILED scan, Items is available before Scan is done, so the
   organizer can enter the items by hand. The Scan page shows the failure and
   links to Items; once the items are reviewed, Scan shows as done.
+- A receipt typed in by hand (parse status MANUAL, receipts/manual-entry.md)
+  has no photo: Scan is done from the start and Items is current.
 - Assign coverage follows bills/split-allocation.md: EVEN needs no
   assignments; ITEMIZED needs one assignee per item; SHARED_ITEMS needs one
   assignee or at least two shared participants per item.
@@ -140,6 +142,7 @@ step's state from receipt detail; no progress is stored.
 | Parse succeeded, not reviewed, open `/receipts/[id]` | 307 to `/receipts/[id]/items` |
 | Parse failed, not reviewed, open `/receipts/[id]` | 307 to `/receipts/[id]/scan`; Items is available from there |
 | Parse failed, items entered by hand and reviewed | Scan and Items show as done |
+| New receipt typed in by hand (MANUAL), open `/receipts/[id]` | 307 to `/receipts/[id]/items`; Scan shows done |
 | Reviewed, roster is only the organizer | Assign current; Finalize locked; Next says "Add someone besides you" |
 | EVEN, reviewed, roster is only the organizer | Assign current; Finalize locked |
 | ITEMIZED, one item unassigned | Assign current; Next says "Assign every item" |

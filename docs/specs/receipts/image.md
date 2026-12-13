@@ -20,6 +20,8 @@ photo without exposing storage credentials or granting public access.
 
 - GET requires an existing session user; missing or unknown identities return
   401. Unknown, missing, foreign and soft-deleted receipts return 404.
+- A receipt typed in by hand has no photo and returns 404 without a storage
+  call (receipts/manual-entry.md).
 - Ownership is checked before storage is contacted. The blob name comes only
   from the owned receipt, never from client input.
 - Draft and finalized receipts can return their photo, regardless of parsing
@@ -40,6 +42,7 @@ photo without exposing storage credentials or granting public access.
 | Owner requests a stored PNG | 200 with the original PNG bytes and private headers |
 | Owner requests a finalized receipt's photo | 200 |
 | Different owner, deleted receipt or missing ID | 404 without a storage call |
+| Receipt typed in by hand (no photo) | 404 without a storage call |
 | Blob has been removed | 404 with the standard error envelope |
 | Azurite is stopped | 503 with a retry message |
 
